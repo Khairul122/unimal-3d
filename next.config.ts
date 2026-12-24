@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  output: "export", // build ke folder out/, bisa di-host di server statis mana pun
+  images: { unoptimized: true }, // optimasi gambar Next tidak jalan di static export
+  trailingSlash: true, // /peta/ → out/peta/index.html
   turbopack: {
     rules: {
       "*.css": {

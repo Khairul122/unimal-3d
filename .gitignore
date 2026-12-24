@@ -24,6 +24,11 @@
 .DS_Store
 *.pem
 
+# bahan antara Blender (dibuat ulang oleh scripts/export-scene.ts, paint-ground.py, dan tekstur.py)
+/assets/scene.json
+/assets/tanah.png
+/assets/tekstur/
+
 # debug
 npm-debug.log*
 yarn-debug.log*

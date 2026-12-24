@@ -1,26 +1,150 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  /* Warna dari lambang Unimal (hijau dan emas) dan warna sekunder unimal.ac.id (biru tua).
+     Hijau digelapkan dari #0b9444 supaya teks putih di atasnya lolos kontras 4.5:1. */
+  --color-brand: #0c1a36;
+  --color-brand-ink: #ffffff;
+  --color-accent: #087a37;
+  --color-accent-ink: #ffffff;
+  --color-gold: #e3a413; /* teks dan ikon hanya di atas latar gelap (7.9:1 pada brand, 2.2:1 pada putih); di latar terang hanya garis hias */
+  --color-gold-ink: #0c1a36;
+  --color-surface: #f7f8f4;
+  --color-card: #ffffff;
+  --color-ink: #14181f;
+  --color-muted: #545b57;
+  --color-line: #dfe3da;
+  --color-sky: #d6e6ef; /* langit di adegan 3D; latar hero */
+
+  /* Denah kampus */
+  --color-map-ground: #e7efdc;
+  --color-map-road: #d8c2a3;
+  --color-map-stroke: #8a8273;
+  --color-map-akademik: #cddbea;
+  --color-map-layanan: #f1d8c2;
+  --color-map-ibadah: #ebe0bf;
+  --color-map-fasilitas: #ddd3ea;
+  --color-map-olahraga: #b5d6a2;
+
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/* Judul: Poppins, font unimal.ac.id. Hierarki dari ukuran, bukan dari tebalnya huruf. */
+@utility font-display {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  text-wrap: balance;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-padding-top: 6rem; /* anchor tidak tertutup header sticky */
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+[data-dark] :focus-visible,
+[data-dark]:focus-visible {
+  outline-color: var(--color-gold);
+}
+
+/* Judul yang menerima fokus lewat kode setelah isi panel berganti: untuk pembaca layar, bukan kontrol. */
+[data-focus]:focus-visible {
+  outline: none;
+}
+
+/* Lokasi yang dibuka lewat tautan #id. Di layer base supaya bagian yang tidak perlu bisa memakai target:shadow-none. */
+@layer base {
+  :target {
+    box-shadow: 0 0 0 2px var(--color-accent);
+  }
+}
+
+/* Tombol formal: sudut sedikit membulat, bukan pil. */
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  border-radius: var(--radius-lg);
+  padding: 0 clamp(1rem, 4vw, 1.25rem);
+  font-weight: 500;
+  transition: filter 0.15s, background-color 0.15s, border-color 0.15s;
+}
+
+/* Di peta /peta nomor di denah hanya untuk halaman tanpa JavaScript; selebihnya digantikan pin yang ukurannya tetap. */
+.map-sheet [data-number] {
+  @media (scripting: enabled) {
+    display: none;
+  }
+}
+
+/* Gedung yang sedang ditunjuk di daftar fakultas beranda (components/home/Faculties.tsx). */
+[data-on] path {
+  stroke: var(--color-accent);
+  stroke-width: 4;
+}
+[data-on] circle {
+  fill: var(--color-accent);
+  stroke: var(--color-accent);
+}
+[data-on] text {
+  fill: var(--color-accent-ink);
+}
+
+/* ---- Gerak. Efek di bawah hanya menambah gerak; dengan prefers-reduced-motion: reduce, elemen tetap
+   tampil di posisi akhirnya. ---- */
+
+/* Masuk bertahap saat halaman dibuka; urutan lewat --i. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}
+.rise {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--i, 0) * 60ms);
+  }
+}
+
+/* Teks sampul (components/home/Cover.tsx) dikirim tersembunyi dan ditampilkan Framer Motion. Tanpa JavaScript
+   teks langsung tampil; jika JavaScript gagal dimuat, teks tampil sendiri setelah 4 detik. */
+@keyframes tampil {
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.cover [data-enter] {
+  animation: tampil 0s 4s forwards;
+}
+@media (scripting: none) {
+  [data-enter] {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  /* Isi lipatan (components/Fold.tsx) terbuka semua. */
+  [data-fold] {
+    height: auto !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+}
+
+/* Gerak yang mengikuti gulir (components/home/Scroll.tsx, Cover.tsx): langsung di keadaan akhirnya. */
+@media (scripting: none), (prefers-reduced-motion: reduce) {
+  [data-follow] {
+    transform: none !important;
+    clip-path: none !important;
+    opacity: 1 !important;
+  }
 }
