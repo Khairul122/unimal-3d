@@ -1254,6 +1254,50 @@ def dak(M, b):
     g.flat_roof(g.grown(g.poly, 0.35), h, 0.35, "#d6d3c8")
 
 
+def layanan(M, b):
+    """Bangunan layanan di selatan parkir timur auditorium (citra satelit): dua lantai beratap dak, dengan halaman terbuka berangka beton
+    di utaranya. Tingginya dari panjang bayangan dibanding auditorium; dinding dan jendelanya perkiraan."""
+    g = Gedung(M, b)  # u = arah utara-selatan
+    L, W, h, s = g.L / 2, g.W / 2, b["h"], -math.copysign(1, g.uz)  # s * u menuju utara
+    isi = rect(*sorted((-s * L, s * (L - 5))), -W, W)
+    g.floor(0.9)
+    badan(g, isi, h, "#f0eee6", [(0.9, 2.5), (4.7, 6.3)], "teknik", 1.5, 3.0)
+    g.flat_roof(g.grown(isi, 0.35), h, 0.35, "#d6d3c8")
+    for k in range(5):
+        v = (W - 0.25) * (k / 2 - 1)
+        g.box(*sorted((s * (L - 0.6), s * (L - 0.2))), v - 0.2, v + 0.2, -SINK, h - 1.0, color="#dcd9cf")
+        g.box(*sorted((s * (L - 5), s * (L - 0.9))), v - 0.15, v + 0.15, h - 0.95, h - 0.65, color="#dcd9cf")
+    g.box(*sorted((s * (L - 0.9), s * L)), -W, W, h - 1.0, h - 0.6, color="#dcd9cf")
+
+
+def pelana_merah(M, b):
+    """Bangunan beratap pelana merah yang menempel di `layanan` (citra satelit): atapnya berhenti di dinding tetangganya, dan lereng
+    utaranya memanjang di bagian barat yang bebas. Dinding dan bukaannya perkiraan."""
+    g = Gedung(M, b)
+    k = math.copysign(1, g.ux)  # e ke timur, s ke selatan
+    q = [(k * u, k * v) for u, v in g.poly]
+    es, ss = sorted({round(e, 1) for e, _ in q}), sorted({round(s, 1) for _, s in q})
+    (e0, e1, e2), (s0, s1, s2) = (es[0], es[1], es[-1]), (ss[0], ss[1], ss[-1])  # (e1, s1) = sudut bangunan tetangga
+    nok = s2 - 3.15
+    top = lambda s, turun=0.0: 5.5 - 0.3 * abs(s - nok) - turun
+    P = lambda e, s, h: (k * e, k * s, h)
+    g.floor(0.7, step=1)
+    for a, c, out, n in g.edges(q):
+        potong = [a, (a[0], nok), c] if (a[1] - nok) * (c[1] - nok) < 0 else [a, c]
+        for p, r in zip(potong, potong[1:]):
+            g.quad([P(*p, -SINK), P(*r, -SINK), P(*r, top(r[1], 0.1)), P(*p, top(p[1], 0.1))], "t-plester", "#f0eee6", (k * out[0], k * out[1], 0))
+        if n > 6 and (out[1] > 0.5 or abs(out[0]) > 0.5):  # sisi yang tidak menempel
+            A, C, O = (k * a[0], k * a[1]), (k * c[0], k * c[1]), (k * out[0], k * out[1])
+            if out[0] < -0.5:  # pintu menghadap jalan
+                g.opening(A, C, O, n / 2 - 1.3, 2.6, 0.18, 2.9, "pintu")
+            else:
+                g.windows(A, C, O, [(0.95, 2.5)], "teknik", 1.5, 3.0)
+    for lereng_ in ([(e0 - 0.5, s2 + 0.5), (e2 + 0.5, s2 + 0.5), (e2 + 0.5, nok), (e0 - 0.5, nok)],
+                    [(e1, s1 - 0.1), (e2 + 0.5, s1 - 0.1), (e2 + 0.5, nok), (e1, nok)],
+                    [(e0 - 0.5, s0 - 0.5), (e1 + 0.1, s0 - 0.5), (e1 + 0.1, nok), (e0 - 0.5, nok)]):
+        g.slab([P(e, s, top(s)) for e, s in lereng_], "t-seng", "#9c3c50", edge="#d9cfc4", thick=0.14)
+
+
 def lapangan(M, b):
     """Lapangan voli di barat asrama: hijau 18 x 9 m bertepi merah, ukurannya dari citra satelit; net dan tiangnya perkiraan."""
     g = Gedung(M, b)  # denah bloknya net: u sepanjang net, v sepanjang lapangan
@@ -1297,6 +1341,8 @@ def lain(M, b):
     luas = gedung.area([tuple(p) for p in b["pts"]])
     if b["style"] == "modern" and luas > 1000:
         rangka(M, b)
+    elif b["style"] == "modern" and b["h"] > 6:
+        layanan(M, b)
     elif b["style"] == "gelap" and b["h"] < 3:  # atap parkir di barat rektorat
         parkir(M, b, "#38414a", "#2f373f")
     elif b["style"] == "gelap" and b["h"] < 5:
@@ -1304,4 +1350,4 @@ def lain(M, b):
     elif b["style"] == "gelap":  # balai beratap seng abu di utara aula; dindingnya perkiraan
         gedung.balai(M, b, 7.0, "#ece9df", "#b9b6aa", "#a9b0b6")
     else:
-        {"lama": lama, "kaca": rumah_kaca, "kanopi": parkir, "baru": besar, "modern": dak}.get(b["style"], gedung.lain)(M, b)
+        {"lama": lama, "kaca": rumah_kaca, "kanopi": parkir, "baru": besar, "modern": dak, "merah": pelana_merah}.get(b["style"], gedung.lain)(M, b)

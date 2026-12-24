@@ -112,7 +112,7 @@ unimal-3d/
 │  ├─ import-elevation.py   # OpenTopoData (SRTM 30 m) → data/elevation.ts
 │  ├─ export-scene.ts       # data satu kampus → assets/scene.json atau scene-reuleut.json
 │  ├─ paint-ground.py       # scene → assets/tanah.png atau tanah-reuleut.png (cat rumput, jalan, lapangan)
-│  ├─ tekstur.py            # Blender: 11 tekstur berulang + jaring pagar → assets/tekstur/*.png
+│  ├─ tekstur.py            # Blender: 12 tekstur berulang + jaring pagar dan kanstin → assets/tekstur/*.png
 │  ├─ lambang.py            # public/images/lambang-unimal.png → assets/lambang.json (garis luar lambang)
 │  ├─ gedung.py             # alat gambar dan bentuk tiap gedung Bukit Indah; dipakai render-maket.py
 │  ├─ gedung_reuleut.py     # bentuk tiap gedung Reuleut, memakai alat dari gedung.py
@@ -383,12 +383,12 @@ type TourState = {
 
 ### 7.1 Dua lapis
 
-1. **Model bertekstur (yang dilihat pengunjung):** `model.ts` memuat satu berkas per kampus: `public/models/kampus.v5.glb` (Bukit Indah, `scripts/gedung.py`) atau `reuleut.v1.glb` (Reuleut, `scripts/gedung_reuleut.py`). Keduanya dibuat di Blender di atas poligon yang sama. Satu node per lokasi (`loc:<id>`) dan satu node `lain` untuk bangunan lain (103 di Bukit Indah, 29 di Reuleut). Tabrakan, klik, dan pencarian tetap memakai poligon di data.
+1. **Model bertekstur (yang dilihat pengunjung):** `model.ts` memuat satu berkas per kampus: `public/models/kampus.v5.glb` (Bukit Indah, `scripts/gedung.py`) atau `reuleut.v3.glb` (Reuleut, `scripts/gedung_reuleut.py`). Keduanya dibuat di Blender di atas poligon yang sama. Satu node per lokasi (`loc:<id>`) dan satu node `lain` untuk bangunan lain (103 di Bukit Indah, 31 di Reuleut). Reuleut punya satu node lagi, `halaman`: parkir dan pelataran beton, dengan kanstin, pulau rumput, dan tangga. Tabrakan, klik, dan pencarian tetap memakai poligon di data.
 2. **Gedung dari data (cadangan):** sebelum model selesai diunduh, atau jika gagal, `buildings.ts` mengekstrusi tiap poligon setinggi `h`, menambah pita jendela per lantai, dan atap sesuai `style`: pelana, perisai (`exxon`), atau datar (`modern`).
 
    Selain gedung, semuanya dihitung dari `data/campus.ts` + `data/osm.ts`. Jalan = pita segitiga mengikuti polyline OSM. Pohon (`lib/trees.ts`): titik grid 11 m yang digeser acak dengan seed tetap, dikelompokkan dengan value noise supaya ada rumpun dan tanah lapang, lalu dibuang jika dekat gedung (6 m untuk gedung lokasi, 3 m lainnya), jalan, lapangan, atau garis pandang dari titik pandang ke gedungnya; hutan berlanjut 120 m di luar area tur. Hasilnya ±5.000 pohon dalam dua `InstancedMesh` (batang + tajuk) = dua draw call (`components/tour/Trees.tsx`). Pohon tidak ditabrak supaya klik-untuk-berjalan tidak tersangkut.
 
-   Tanah (`lib/terrain.ts`): grid SRTM dihaluskan (Gauss σ 45 m, karena SRTM ikut mengukur tajuk pohon), dijadikan relatif terhadap rata-rata, dan memudar ke tinggi 0 dalam 90 m dari tepi grid supaya menyambung dengan dataran datar di luarnya. Beda tinggi di area tur ±45 m (Rektorat dan Fakultas Hukum di punggung bukit). Di atas kontur itu dibuat teras datar: satu teras per lokasi setinggi tanah di titik pandangnya (gedung, halaman, dan pelataran lurus dari titik pandang ke gedung), satu teras per gedung lain dan per lapangan/kolam. Tanah melandai dari tepi teras ke kontur sejauh maks(8 m, 4 × beda tinggi). Area rumput OSM tidak didatarkan tetapi dicat ke warna tanah. Hasilnya dicacah ke grid 4 m (271 × 301 titik) yang dipakai bersama oleh mesh tanah dan `heightAt`, dengan diagonal segitiga yang sama supaya pemain menapak tepat di permukaan. Dinding gedung ditanam 3 m di bawah lantainya; jalan dicacah per 4 m dan diangkat 12 cm di atas tanah; pohon dan matahari ikut `heightAt`.
+   Tanah (`lib/terrain.ts`): grid SRTM dihaluskan (Gauss σ 45 m, karena SRTM ikut mengukur tajuk pohon), dijadikan relatif terhadap rata-rata, dan memudar ke tinggi 0 dalam 90 m dari tepi grid supaya menyambung dengan dataran datar di luarnya. Beda tinggi di area tur ±45 m (Rektorat dan Fakultas Hukum di punggung bukit). Di atas kontur itu dibuat teras datar: satu teras per lokasi setinggi tanah di titik pandangnya (gedung, halaman, dan pelataran lurus dari titik pandang ke gedung), satu teras per gedung lain dan per lapangan/kolam/parkir. `y` di data menggantikan tinggi dari kontur bila tidak cocok dengan foto (halaman rektorat dan auditorium Reuleut). Tanah melandai dari tepi teras ke kontur sejauh maks(8 m, 4 × beda tinggi). Area rumput OSM tidak didatarkan tetapi dicat ke warna tanah. Hasilnya dicacah ke grid 4 m (271 × 301 titik) yang dipakai bersama oleh mesh tanah dan `heightAt`, dengan diagonal segitiga yang sama supaya pemain menapak tepat di permukaan. Dinding gedung ditanam 3 m di bawah lantainya; jalan dicacah per 4 m dan diangkat 12 cm di atas tanah; pohon dan matahari ikut `heightAt`.
 
    Pohon juga dibuang dari segitiga antara titik pandang dan kedua ujung gedung, supaya mukanya terlihat utuh. Tur dan peta memakai cahaya serta `NeutralToneMapping` yang sama; bawaan three.js (ACES) menggelapkan warna dinding.
 
@@ -396,8 +396,9 @@ type TourState = {
 
 - **Satuan dan arah** sama dengan §4: 1 unit = 1 m, x data = x Blender, z data = −y Blender.
 - **`gedung.py`** berisi satu fungsi per gedung yang bentuknya khas (`KHUSUS`) dan bentuk umum untuk sisanya (`rumah`, `balai`, `jurusan`, `kuliah`). Tiap gedung digambar di sumbunya sendiri: `u` sepanjang sisi panjang, `v` sisi pendek, `h` tinggi.
-- **Tekstur** (`tekstur.py`) tidak memakai foto: tiap ubin adalah relief yang dimodel mengikuti foto lapangan lalu dirender tegak lurus. Yang abu-abu diwarnai per gedung lewat warna titik, jadi 11 tekstur cukup untuk seluruh kampus. Satu lagi, `jaring`, tembus pandang untuk pagar dan net: digambar dari dua sisi, tidak menjatuhkan bayangan di web, dan dilewati `cek`.
+- **Tekstur** (`tekstur.py`) tidak memakai foto: tiap ubin adalah relief yang dimodel mengikuti foto lapangan lalu dirender tegak lurus. Yang abu-abu diwarnai per gedung lewat warna titik, jadi 12 tekstur cukup untuk seluruh kampus. `kanstin` (hitam-kuning) digambar langsung. Satu lagi, `jaring`, tembus pandang untuk pagar dan net: digambar dari dua sisi, tidak menjatuhkan bayangan di web, dan dilewati `cek`.
 - **Lapangan Bukit Indah** ikut model: `lapangan_keras` (voli, dua tenis, dua basket) dan `lapangan_bola`. Blok datar (`h = 0`) saja tidak diekspor, jadi pagar, bangku, dan gawang dicatat sebagai blok setinggi aslinya di `campus.ts`; dari situ juga tabrakannya. Setelah model dimuat, `Exterior.tsx` menyembunyikan poligon hijau polosnya dan mewarnai rumput lapangan bola di mesh tanah.
+- **Halaman Reuleut** (`halaman` di `gedung_reuleut.py`): isi, pulau rumput, dan bukaan kanstin tiap petak dicatat sebagai persegi yang diukur dari citra satelit. Pelatarannya dihamparkan mengikuti segitiga mesh tanah (`selimut`), jadi tanah tidak menembusnya. Setelah model dimuat, `Exterior.tsx` menyembunyikan poligon polosnya; di Bukit Indah poligon itu tetap dipakai, bertekstur `lantai.webp` atau aspal.
 - **Lambang dan tulisan** adalah geometri, bukan tekstur, supaya tajam dari dekat. Lambang ditelusuri dari `public/images/lambang-unimal.png`. Tulisan memakai huruf bawaan Blender, bukan huruf aslinya. Hanya nama yang terlihat di foto yang dipasang.
 
 | Gedung | Lambang | Tulisan |
@@ -443,7 +444,7 @@ python scripts/foto-lokasi.py public/images/lokasi http://localhost:3000        
 blender -b --factory-startup -P scripts/render-maket.py -- lapangan <folder>      # dua lapangan, dilihat dari atas
 ```
 
-Untuk Reuleut: `node scripts/export-scene.ts reuleut`, lalu perintah yang sama dengan `KAMPUS=reuleut` di depannya dan nama berkas `reuleut.v2`. Koordinatnya relatif terhadap `origin` kampus itu. `assets/reuleut.blend` adalah salinan untuk dilihat atau dirender di Blender; sumber bentuknya tetap `gedung_reuleut.py`.
+Untuk Reuleut: `node scripts/export-scene.ts reuleut`, lalu perintah yang sama dengan `KAMPUS=reuleut` di depannya dan nama berkas `reuleut.v4`. Koordinatnya relatif terhadap `origin` kampus itu. `assets/reuleut.blend` adalah salinan untuk dilihat atau dirender di Blender; sumber bentuknya tetap `gedung_reuleut.py`.
 
 Naikkan nomor versinya di `model.ts` supaya cache browser lama tidak terpakai. Eksportir membulatkan posisi ke 12 bit secara bawaan, yang menggeser sudut gedung sampai 14 cm; `render-maket.py` memakainya di 20 bit (pergeseran terbesar 0,6 mm di Bukit Indah, 1,6 mm di Reuleut).
 
@@ -484,7 +485,7 @@ Poster `kampus.webp` adalah frame pertama video, supaya pergantian dari poster k
 
 | Item | Batas |
 |---|---|
-| Model tiap kampus | ≤ 5 MB (sekarang `kampus.v5.glb` 3,3 MB, `reuleut.v1.glb` 3,2 MB); hanya kampus yang dibuka yang diunduh |
+| Model tiap kampus | ≤ 5 MB (sekarang `kampus.v5.glb` 3,3 MB, `reuleut.v3.glb` 3,5 MB); hanya kampus yang dibuka yang diunduh |
 | Tiap interior | ≤ 1,5 MB |
 | Total unduhan saat masuk `/tour` (JS + aset) | ≤ 8 MB |
 | JS halaman konten (gzip) | ≤ 120 KB |

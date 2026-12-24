@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fakultas, locations, locationNumber, prodi, siteAt, sites, type Box, type Pose, type Pt } from "./campus.ts";
-import { collide } from "../lib/collide.ts";
+import { collide, inside } from "../lib/collide.ts";
 
 const locationIds = new Set(locations.map((l) => l.id));
 const prodiIds = new Set(prodi.map((p) => p.id));
@@ -54,5 +54,24 @@ test("titik masuk interior ada di dalam ruangan dan tidak menabrak perabot", () 
     const { bounds, blocks = [], spawn } = l.interior;
     assert.ok(within(bounds, spawn.x, spawn.z), `${l.id}.spawn di luar ruangan`);
     assert.deepEqual(collide(spawn.x, spawn.z, 0.3, blocks.map(boxPts)), [spawn.x, spawn.z], `${l.id}.spawn`);
+  }
+});
+
+test("bangunan yang berbeda tidak saling menembus", () => {
+  for (const s of Object.values(sites)) {
+    const all = [...s.locations.flatMap((l) => (l.blocks ?? []).map((b) => ({ id: l.id, ...b }))), ...s.scenery.map((b, i) => ({ id: `lain:${i}`, ...b }))]
+      .filter((b) => b.h > 0)
+      .map((b) => ({ ...b, xs: b.pts.map((p) => p[0]), zs: b.pts.map((p) => p[1]) }));
+    all.forEach((a, i) =>
+      all.slice(i + 1).forEach((b) => {
+        if (a.id === b.id) return; // satu kompleks boleh menyambung
+        let area = 0;
+        const x1 = Math.min(Math.max(...a.xs), Math.max(...b.xs));
+        const z1 = Math.min(Math.max(...a.zs), Math.max(...b.zs));
+        for (let x = Math.max(Math.min(...a.xs), Math.min(...b.xs)) + 0.25; x < x1; x += 0.5)
+          for (let z = Math.max(Math.min(...a.zs), Math.min(...b.zs)) + 0.25; z < z1; z += 0.5) if (inside(x, z, a.pts) && inside(x, z, b.pts)) area += 0.25;
+        assert.ok(area < 1, `${a.id} dan ${b.id} bertumpuk ${area} m2`);
+      }),
+    );
   }
 });

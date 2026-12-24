@@ -5,7 +5,7 @@ import type { CampusId } from "@/data/campus";
 // Sebelum selesai diunduh, atau jika gagal, Exterior tetap menggambar gedung sederhana dari poligon.
 
 // Ganti versinya setiap model diekspor ulang, supaya cache lama tidak terpakai.
-const MODEL: Record<CampusId, string> = { "bukit-indah": "/models/kampus.v5.glb", reuleut: "/models/reuleut.v2.glb" };
+const MODEL: Record<CampusId, string> = { "bukit-indah": "/models/kampus.v5.glb", reuleut: "/models/reuleut.v3.glb" };
 
 export type Part = { geometry: THREE.BufferGeometry; plain: THREE.Material; lit: THREE.Material };
 /** `parts` per nama node: `loc:<id>` untuk lokasi, `lain` untuk bangunan lain, `halaman` untuk lantai luar (hanya Reuleut). */

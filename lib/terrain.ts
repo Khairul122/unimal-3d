@@ -101,7 +101,7 @@ function build({ locations, scenery, sceneryAreas }: Site, E: Elevation) {
     ...sceneryAreas.filter((a) => a.kind !== "grass").map((a) => pad(a.pts, a.y ?? level(a.pts))),
   ];
   // Bangunan lain mengikuti konturnya sendiri, kecuali yang berdiri di atas halaman: setinggi halamannya.
-  pads.push(...scenery.map((b) => pad(b.pts, pads.find((p) => inside(...centroid(b.pts), p.pts))?.y ?? level(b.pts))));
+  pads.push(...scenery.map((b) => pad(b.pts, b.y ?? pads.find((p) => inside(...centroid(b.pts), p.pts))?.y ?? level(b.pts))));
   const padOf = new Map(pads.map((p) => [p.pts, p.y]));
 
   /** Tinggi lantai teras untuk poligon gedung/area dari data kampus. */

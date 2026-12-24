@@ -36,7 +36,8 @@ export type Style =
   | "plaza";
 
 /** Satu massa bangunan. h = 0 berarti area terbuka: digambar, bisa diinjak, tidak menghalangi. */
-export type Block = { pts: Pt[]; h: number; style: Style };
+/** `y`: tinggi teras (m) bangunan tanpa nama, bila bukan dari kontur atau halaman di bawahnya. */
+export type Block = { pts: Pt[]; h: number; style: Style; y?: number };
 
 export type Location = {
   id: string; // slug unik di kedua kampus, dipakai di URL
@@ -691,8 +692,9 @@ const reuleut: Draft[] = [
 // Bangunan dan halaman Reuleut yang belum ada di OSM dan tidak bernama, dari citra satelit.
 const tambahanReuleut: Block[] = [
   block([[-9264, -3053], [-9229, -3053.5], [-9226, -2959], [-9259, -2957.5]], 14, "baru"), // gedung baru di timur GKU D, belum selesai di citra
-  block(slab(-8514.4, -2942, 19.5, 20.5, 18.5), 4, "modern"), // bangunan layanan auditorium
-  block(slab(-8526, -2932.5, 17.5, 9, 20), 3.2, "merah"),
+  // Dua bangunan layanan auditorium yang berdempetan: yang beratap merah menempel di dinding selatan dan sudut barat daya yang beratap datar.
+  { ...block(slab(-8514.4, -2942, 19.5, 20.5, 18.5), 7.6, "modern"), y: 0.6 },
+  { ...block([[-8531.16, -2939.65], [-8526.09, -2937.95], [-8526.96, -2935.34], [-8517.53, -2932.18], [-8519.70, -2925.69], [-8534.21, -2930.54]], 4.4, "merah"), y: 0.6 },
   block(slab(-8722.4, -2960.4, 6.7, 18, 18.7), 3.6, "gelap"), // dua bangunan layanan di ujung barat parkir selatan
   block(slab(-8711.1, -2953.7, 7, 13.5, 18.7), 3.6, "gelap"),
   block(slab(-8726.1, -3021.6, 6.4, 40.5, 18.7), 2.6, "gelap"), // atap panjang di parkir barat rektorat
