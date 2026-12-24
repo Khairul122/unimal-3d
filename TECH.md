@@ -112,7 +112,7 @@ unimal-3d/
 │  ├─ import-elevation.py   # OpenTopoData (SRTM 30 m) → data/elevation.ts
 │  ├─ export-scene.ts       # data satu kampus → assets/scene.json atau scene-reuleut.json
 │  ├─ paint-ground.py       # scene → assets/tanah.png atau tanah-reuleut.png (cat rumput, jalan, lapangan)
-│  ├─ tekstur.py            # Blender: 11 tekstur berulang → assets/tekstur/*.png
+│  ├─ tekstur.py            # Blender: 11 tekstur berulang + jaring pagar → assets/tekstur/*.png
 │  ├─ lambang.py            # public/images/lambang-unimal.png → assets/lambang.json (garis luar lambang)
 │  ├─ gedung.py             # alat gambar dan bentuk tiap gedung Bukit Indah; dipakai render-maket.py
 │  ├─ gedung_reuleut.py     # bentuk tiap gedung Reuleut, memakai alat dari gedung.py
@@ -318,7 +318,7 @@ Ditulis sendiri di `Player.tsx` (±120 baris), tanpa `PointerLockControls` karen
 
 Pemain = lingkaran radius 0,3 m. Penghalang = poligon `solids` (semua gedung lokasi dan gedung OSM lain, ±135 poligon) di luar, atau `blocks` interior di dalam. Setelah tiap langkah, untuk tiap poligon dicari titik terdekat di tepinya; jika pemain ada di dalam poligon (ray casting) atau lebih dekat dari `r`, ia didorong ke titik itu + `r` searah normal keluar. Lalu posisi dijepit ke `campus.bounds` / `interior.bounds`. Poligon cekung (bentuk L, U) dan gedung miring tertangani.
 
-Kode: `lib/collide.ts` (`inside`, `distance`, `collide`), dites di `lib/collide.test.ts`.
+Kode: `lib/collide.ts` (`inside`, `distance`, `collide`, `move`; `move` memecah langkah panjang supaya pagar tipis tidak terlompati pada fps rendah), dites di `lib/collide.test.ts`.
 
 Batasan yang disengaja: tabrakan dihitung di bidang datar (lereng tidak menghambat), satu lantai. Tinggi mata = `heightAt(x, z)` + 1,6 m, disusulkan halus supaya tidak tersentak di tepi teras. Lihat §13 untuk jalur upgrade.
 
@@ -383,7 +383,7 @@ type TourState = {
 
 ### 7.1 Dua lapis
 
-1. **Model bertekstur (yang dilihat pengunjung):** `model.ts` memuat satu berkas per kampus: `public/models/kampus.v4.glb` (Bukit Indah, `scripts/gedung.py`) atau `reuleut.v1.glb` (Reuleut, `scripts/gedung_reuleut.py`). Keduanya dibuat di Blender di atas poligon yang sama. Satu node per lokasi (`loc:<id>`) dan satu node `lain` untuk bangunan lain (103 di Bukit Indah, 29 di Reuleut). Tabrakan, klik, dan pencarian tetap memakai poligon di data.
+1. **Model bertekstur (yang dilihat pengunjung):** `model.ts` memuat satu berkas per kampus: `public/models/kampus.v5.glb` (Bukit Indah, `scripts/gedung.py`) atau `reuleut.v1.glb` (Reuleut, `scripts/gedung_reuleut.py`). Keduanya dibuat di Blender di atas poligon yang sama. Satu node per lokasi (`loc:<id>`) dan satu node `lain` untuk bangunan lain (103 di Bukit Indah, 29 di Reuleut). Tabrakan, klik, dan pencarian tetap memakai poligon di data.
 2. **Gedung dari data (cadangan):** sebelum model selesai diunduh, atau jika gagal, `buildings.ts` mengekstrusi tiap poligon setinggi `h`, menambah pita jendela per lantai, dan atap sesuai `style`: pelana, perisai (`exxon`), atau datar (`modern`).
 
    Selain gedung, semuanya dihitung dari `data/campus.ts` + `data/osm.ts`. Jalan = pita segitiga mengikuti polyline OSM. Pohon (`lib/trees.ts`): titik grid 11 m yang digeser acak dengan seed tetap, dikelompokkan dengan value noise supaya ada rumpun dan tanah lapang, lalu dibuang jika dekat gedung (6 m untuk gedung lokasi, 3 m lainnya), jalan, lapangan, atau garis pandang dari titik pandang ke gedungnya; hutan berlanjut 120 m di luar area tur. Hasilnya ±5.000 pohon dalam dua `InstancedMesh` (batang + tajuk) = dua draw call (`components/tour/Trees.tsx`). Pohon tidak ditabrak supaya klik-untuk-berjalan tidak tersangkut.
@@ -396,7 +396,8 @@ type TourState = {
 
 - **Satuan dan arah** sama dengan §4: 1 unit = 1 m, x data = x Blender, z data = −y Blender.
 - **`gedung.py`** berisi satu fungsi per gedung yang bentuknya khas (`KHUSUS`) dan bentuk umum untuk sisanya (`rumah`, `balai`, `jurusan`, `kuliah`). Tiap gedung digambar di sumbunya sendiri: `u` sepanjang sisi panjang, `v` sisi pendek, `h` tinggi.
-- **Tekstur** (`tekstur.py`) tidak memakai foto: tiap ubin adalah relief yang dimodel mengikuti foto lapangan lalu dirender tegak lurus. Yang abu-abu diwarnai per gedung lewat warna titik, jadi 11 tekstur cukup untuk seluruh kampus.
+- **Tekstur** (`tekstur.py`) tidak memakai foto: tiap ubin adalah relief yang dimodel mengikuti foto lapangan lalu dirender tegak lurus. Yang abu-abu diwarnai per gedung lewat warna titik, jadi 11 tekstur cukup untuk seluruh kampus. Satu lagi, `jaring`, tembus pandang untuk pagar dan net: digambar dari dua sisi, tidak menjatuhkan bayangan di web, dan dilewati `cek`.
+- **Lapangan Bukit Indah** ikut model: `lapangan_keras` (voli, dua tenis, dua basket) dan `lapangan_bola`. Blok datar (`h = 0`) saja tidak diekspor, jadi pagar, bangku, dan gawang dicatat sebagai blok setinggi aslinya di `campus.ts`; dari situ juga tabrakannya. Setelah model dimuat, `Exterior.tsx` menyembunyikan poligon hijau polosnya dan mewarnai rumput lapangan bola di mesh tanah.
 - **Lambang dan tulisan** adalah geometri, bukan tekstur, supaya tajam dari dekat. Lambang ditelusuri dari `public/images/lambang-unimal.png`. Tulisan memakai huruf bawaan Blender, bukan huruf aslinya. Hanya nama yang terlihat di foto yang dipasang.
 
 | Gedung | Lambang | Tulisan |
@@ -412,12 +413,13 @@ type TourState = {
 | GKU C | – | GKU C |
 
 - **Jarak antarbidang ≥ 3,5 cm.** Dua bidang yang lebih rapat berkedip saat kamera bergerak. `cek` mencari semuanya, juga antargedung.
-- **Semua bidang satu sisi.** Bidang yang menghadap arah salah tidak tergambar dan tampak sebagai lubang. `cek` menembakkan sinar ke tiap bangunan dari 16 arah, setinggi mata dan dari udara, lalu melaporkan bidang yang terkena dari belakang. Sebelas yang tersisa masing-masing hanya terkena 1–2 dari 19.200 sinar.
+- **Semua bidang satu sisi.** Bidang yang menghadap arah salah tidak tergambar dan tampak sebagai lubang. `cek` menembakkan sinar ke tiap bangunan dari 16 arah, setinggi mata dan dari udara, lalu melaporkan bidang yang terkena dari belakang. Dua belas yang tersisa masing-masing hanya terkena 1–2 sinar.
 
 Dari mana bentuk tiap gedung diambil:
 
 - Foto lapangan di Google Maps (Monumen Unimal Hebat, Taman Rindang Kampus Bukit Indah), UnimalNews, situs FT, FH, dan prodi Teknik Kimia serta Teknik Elektro, dan Instagram perpustakaan. Foto hanya dilihat sebagai acuan; tidak ada yang disalin ke proyek.
-- Perkiraan karena tidak ada fotonya: warna Teknik Sipil dan Teknik Industri, seluruh RKU A, dan sisi gedung yang tidak terlihat di foto.
+- Lapangan: letak dan ukuran dari citra satelit Google Maps; pagar, tiang, ring, dan warnanya dari foto tempat di Google Maps (2019–2026) dan UnimalNews.
+- Perkiraan karena tidak ada fotonya: warna Teknik Sipil dan Teknik Industri, seluruh RKU A, letak sebagian pintu pagar lapangan, garis lapangan bola (di citra satelit tidak terlihat; sengaja dilebarkan ke 30 cm supaya terbaca di peta), dan sisi gedung yang tidak terlihat di foto.
 
 **Reuleut** memakai alat dan tekstur yang sama. `Gedung(M, b, turn)` memutar denah supaya muka gedung selalu di `+v`; `Sisi` menggambar satu sisi dinding (jendela, pilaster, lengkung). Acuannya:
 
@@ -434,9 +436,9 @@ Jalankan setiap kali `data/campus.ts`, `gedung.py`, atau tekstur berubah:
 node scripts/export-scene.ts bukit-indah
 python scripts/paint-ground.py
 blender -b --factory-startup -P scripts/tekstur.py                                # hanya jika tekstur berubah
-blender -b --factory-startup -P scripts/render-maket.py -- cek .                  # "TUMPUK total 0"; "LUBANG total" ≤ 12 dengan sinar satuan
+blender -b --factory-startup -P scripts/render-maket.py -- cek .                  # "TUMPUK total 0"; "LUBANG total" ≤ 12 dengan sinar satuan. Tambahkan `tumpuk` atau `lubang` untuk menjalankan keduanya bersamaan
 blender -b --factory-startup -P scripts/render-maket.py -- uji:feb:60 <folder>    # lihat satu gedung dari azimut 60°
-blender -b --factory-startup -P scripts/render-maket.py -- glb public/models kampus.v5
+blender -b --factory-startup -P scripts/render-maket.py -- glb public/models kampus.v6
 python scripts/foto-lokasi.py public/images/lokasi http://localhost:3000          # saat server hidup
 blender -b --factory-startup -P scripts/render-maket.py -- lapangan <folder>      # dua lapangan, dilihat dari atas
 ```
@@ -482,7 +484,7 @@ Poster `kampus.webp` adalah frame pertama video, supaya pergantian dari poster k
 
 | Item | Batas |
 |---|---|
-| Model tiap kampus | ≤ 5 MB (sekarang `kampus.v4.glb` 3,2 MB, `reuleut.v1.glb` 3,2 MB); hanya kampus yang dibuka yang diunduh |
+| Model tiap kampus | ≤ 5 MB (sekarang `kampus.v5.glb` 3,3 MB, `reuleut.v1.glb` 3,2 MB); hanya kampus yang dibuka yang diunduh |
 | Tiap interior | ≤ 1,5 MB |
 | Total unduhan saat masuk `/tour` (JS + aset) | ≤ 8 MB |
 | JS halaman konten (gzip) | ≤ 120 KB |
@@ -565,7 +567,7 @@ Warna diambil dari lambang Unimal dan CSS unimal.ac.id (`--primary_color`, `--se
 
 ### Test otomatis (`npm run check`)
 
-- `lib/collide.test.ts`: titik jauh tidak berubah; titik menempel sisi didorong tepat sejauh `r`; titik di dalam keluar lewat sisi terdekat; sudut didorong diagonal; gedung miring; poligon cekung (bentuk L); titik tepat di garis tepi.
+- `lib/collide.test.ts`: titik jauh tidak berubah; titik menempel sisi didorong tepat sejauh `r`; titik di dalam keluar lewat sisi terdekat; sudut didorong diagonal; gedung miring; poligon cekung (bentuk L); titik tepat di garis tepi; pagar 20 cm tidak tertembus saat berlari pada 10 fps.
 - `data/campus.test.ts`: ID lokasi dan prodi unik; semua ID di `tourRoute` dan `location.prodi` ada; `view` dan `interior.exit` tidak menabrak `solids` (pakai `collide`); semua titik poligon dan titik pandang di dalam `campus.bounds`; ID way OSM yang dirujuk harus ada (dicek saat modul dimuat).
 - `data/halaman.test.ts`: tiap prodi punya rincian dan tiap fakultas punya situs; berita urut tanggal, slug unik, fotonya ada.
 - `lib/terrain.test.ts`: beda tinggi 15–80 m dan lereng antar titik grid < 80%; tanah bertemu dataran luar di tinggi 0; tidak ada sudut gedung yang tanahnya di bawah dasar dinding; titik pandang berdiri di teras lokasinya (selisih < 0,5 m).

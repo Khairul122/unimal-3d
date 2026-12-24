@@ -57,3 +57,11 @@ export function collide(x: number, z: number, r: number, polys: Pt[][]): [number
   }
   return [x, z];
 }
+
+/** Pindah dari `from` ke (x, z) sambil menabrak. Langkah panjang (fps rendah) dipecah supaya pagar tipis tidak terlompati. */
+export function move(from: { x: number; z: number }, x: number, z: number, r: number, polys: Pt[][]): [number, number] {
+  const n = Math.ceil(Math.hypot(x - from.x, z - from.z) / r) || 1;
+  let p: [number, number] = [from.x, from.z];
+  for (let i = 0; i < n; i++) p = collide(p[0] + (x - from.x) / n, p[1] + (z - from.z) / n, r, polys);
+  return p;
+}

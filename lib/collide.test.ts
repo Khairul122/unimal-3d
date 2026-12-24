@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { collide, distance, inside } from "./collide.ts";
+import { collide, distance, inside, move } from "./collide.ts";
 import type { Pt } from "../data/osm.ts";
 
 const square: Pt[] = [[0, 0], [10, 0], [10, 10], [0, 10]];
@@ -50,4 +50,16 @@ test("titik tepat di garis tepi didorong keluar", () => {
   const [x, z] = collide(10, 5, 0.3, [square]);
   near(x, 10.3);
   near(z, 5);
+});
+
+test("pagar tipis tidak tertembus saat berlari pada 10 fps", () => {
+  const fence: Pt[] = [[-0.1, 0], [0.1, 0], [0.1, 10], [-0.1, 10]];
+  for (let start = -2; start < -0.4; start += 0.1) {
+    let at = { x: start, z: 5 };
+    for (let i = 0; i < 5; i++) {
+      const [x, z] = move(at, at.x + 0.9, at.z, 0.3, [fence]);
+      at = { x, z };
+    }
+    near(at.x, -0.4);
+  }
 });

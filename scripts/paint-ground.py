@@ -16,23 +16,6 @@ at = lambda p: ((p[0] - g["x0"]) * PX, (p[1] - g["z0"]) * PX)
 poly = lambda pts, fill: d.polygon([at(p) for p in pts], fill=fill)
 
 
-def frame(pts):
-    """Persegi panjang terkecil yang memuat poligon: pusat, sumbu panjang, panjang, lebar."""
-    best = None
-    for (ax, az), (bx, bz) in zip(pts, pts[1:] + pts[:1]):
-        n = math.hypot(bx - ax, bz - az)
-        if n < 1e-6:
-            continue
-        ux, uz = (bx - ax) / n, (bz - az) / n
-        us, vs = [x * ux + z * uz for x, z in pts], [-x * uz + z * ux for x, z in pts]
-        L, B = max(us) - min(us), max(vs) - min(vs)
-        if best is None or L * B < best[-1]:
-            mu, mv = (max(us) + min(us)) / 2, (max(vs) + min(vs)) / 2
-            best = [mu * ux - mv * uz, mu * uz + mv * ux, ux, uz, L, B, L * B]
-    cx, cz, ux, uz, L, B, _ = best
-    return (cx, cz, ux, uz, L, B) if L >= B else (cx, cz, -uz, ux, B, L)
-
-
 def road(r, extra, color):
     w = r["width"] + extra
     pts = [at(p) for p in r["pts"]]
@@ -73,33 +56,7 @@ def kerb(r):
                 run, t = run + e - t, e
 
 
-def lines(pts, football):
-    """Marka lapangan putih, diskalakan ke kerangka poligonnya. Petak yang hampir persegi memuat dua lapangan."""
-    f = frame(pts)
-    if football or f[5] < 28:
-        return court(*f, football)
-    cx, cz, ux, uz, L, B = f
-    for s in (-B / 4, B / 4):
-        court(cx - s * uz, cz + s * ux, ux, uz, L, B / 2, football)
-
-
-def court(cx, cz, ux, uz, L, B, football):
-    a, b = L / 2 - (4 if football else 2), B / 2 - (4 if football else 1.5)
-    P = lambda u, v: at((cx + u * ux - v * uz, cz + u * uz + v * ux))
-    draw = lambda q: d.line([P(*p) for p in q], fill="#f4f4ee", width=3 if football else 2)
-    draw([(-a, -b), (a, -b), (a, b), (-a, b), (-a, -b)])
-    draw([(0, -b), (0, b)])
-    if football:
-        draw([(9 * math.cos(t / 24 * math.pi), 9 * math.sin(t / 24 * math.pi)) for t in range(49)])
-        for s in (-1, 1):
-            draw([(s * a, -20), (s * (a - 16), -20), (s * (a - 16), 20), (s * a, 20)])
-            draw([(s * a, -9), (s * (a - 5.5), -9), (s * (a - 5.5), 9), (s * a, 9)])
-    else:
-        for s in (-1, 1):
-            draw([(s * a * 0.5, -b), (s * a * 0.5, b)])
-
-
-COLORS = {"grass": "#88ab5e", "pitch": "#5f9e45", "parking": "#a9a59c", "pool": "#5aa9c9", "lapangan": "#5f9e45", "plaza": "#d6d0c3"}
+COLORS = {"grass": "#88ab5e", "pitch": "#5f9e45", "parking": "#a9a59c", "pool": "#5aa9c9", "lapangan": "#7c9f52", "plaza": "#d6d0c3"}
 for a in S["areas"]:
     if a["kind"] == "grass":
         poly(a["pts"], COLORS["grass"])
@@ -120,11 +77,6 @@ for l in S["locations"]:
     for b in l["blocks"]:
         if b["h"] == 0:
             poly(b["pts"], COLORS[b["style"]])
-            if b["style"] == "lapangan":
-                lines(b["pts"], l["id"] == "sport-center")
 img = img.filter(ImageFilter.GaussianBlur(0.7))  # tepi yang digambar tanpa anti-alias dihaluskan sekali
 img.save(f"{ROOT}/assets/tanah{VARIAN}.png")
 print(img.size, sorted({r["width"] for r in S["roads"]}))
-for l in S["locations"]:
-    if l["id"] in ("sport-center", "lapangan-voli"):
-        print(l["id"], [[round(v, 1) for v in frame(b["pts"])[4:]] for b in l["blocks"]])

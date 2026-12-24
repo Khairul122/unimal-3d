@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { campus, sites, type Location } from "@/data/campus";
-import { collide, distance } from "@/lib/collide";
+import { distance, move } from "@/lib/collide";
 import { heightAt } from "@/lib/terrain";
 import { player, useTour } from "./store";
 
@@ -112,7 +112,7 @@ export default function Player() {
       }
     }
 
-    [x, z] = collide(x, z, RADIUS, solids);
+    [x, z] = move(player, x, z, RADIUS, solids);
     x = clamp(x, bounds.minX + RADIUS, bounds.maxX - RADIUS);
     z = clamp(z, bounds.minZ + RADIUS, bounds.maxZ - RADIUS);
     if (player.target && Math.hypot(x - player.x, z - player.z) < 1e-4) player.target = null; // tertahan dinding

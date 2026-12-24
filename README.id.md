@@ -102,7 +102,7 @@ node scripts/export-scene.ts bukit-indah
 python scripts/paint-ground.py
 blender -b --factory-startup -P scripts/tekstur.py   # pertama kali, atau saat tekstur berubah
 blender -b --factory-startup -P scripts/render-maket.py -- cek .
-blender -b --factory-startup -P scripts/render-maket.py -- glb public/models kampus.v5
+blender -b --factory-startup -P scripts/render-maket.py -- glb public/models kampus.v6
 ```
 
 Untuk Reuleut, ekspor dengan `node scripts/export-scene.ts reuleut` dan setel environment variable `KAMPUS=reuleut` untuk perintah lainnya. `cek` mencari bidang yang bertumpuk dan lubang. Setelah ekspor, perbarui nama berkasnya di `components/tour/model.ts`. Langkah lengkapnya ada di [TECH.md §7.3](TECH.md).

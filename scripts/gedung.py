@@ -14,7 +14,7 @@ from mathutils.geometry import tessellate_polygon
 SINK = 3.0  # dinding diteruskan ke bawah supaya tidak melayang di tanah miring
 TILE = {  # lebar dan tinggi satu ubin tekstur (m), sama dengan TILES di tekstur.py
     "plester": (4, 4), "seng": (3.2, 3.2), "genteng": (2.4, 2.4), "beton": (12, 12), "kisi": (2.4, 2.4),
-    "kayu": (2.4, 2.4), "bata": (2.4, 2.4), "kaca": (4.8, 4.8),
+    "kayu": (2.4, 2.4), "bata": (2.4, 2.4), "kaca": (4.8, 4.8), "jaring": (0.6, 0.6),
 }
 CELL = {"rumah": (0, 0.5), "teknik": (0.5, 0.5), "bilah": (0, 0), "pintu": (0.5, 0)}  # pojok kiri bawah di bukaan.png
 WHITE = "#f3f3ee"
@@ -329,6 +329,28 @@ class Gedung:
     def column(self, u, v, r, h0, h1, color=WHITE, mat="t-plester", seg=10):
         c = [(u + math.cos(2 * math.pi * k / seg) * r, v + math.sin(2 * math.pi * k / seg) * r) for k in range(seg)]
         self.solid(c, h0, h1, mat, color)
+
+    def bar(self, a, b, r=0.05, color=WHITE):
+        """Batang persegi setebal 2r dari titik a ke b, ke arah mana pun."""
+        a, b = Vector(a), Vector(b)
+        d = (b - a).normalized()
+        e = (d.cross(Vector((0, 0, 1))) if abs(d.z) < 0.99 else Vector((1, 0, 0))).normalized() * r
+        g = d.cross(e)
+        for m, n in ((e, g), (g, e), (-e, g), (-g, e)):
+            self.quad([a + m - n, a + m + n, b + m + n, b + m - n], "t-plester", color, m)
+        for p, out in ((a, -d), (b, d)):
+            self.quad([p + e + g, p + e - g, p - e - g, p - e + g], "t-plester", color, out)
+
+    def stripe(self, pts, h, w=0.08, color="#f4f4ee", closed=True):
+        """Garis cat selebar w m di atas lantai, menyusuri titik-titik (u, v)."""
+        n, sides = len(pts), []
+        for i, p in enumerate(pts):
+            a, b = (pts[i - 1], pts[(i + 1) % n]) if closed else (pts[max(i - 1, 0)], pts[min(i + 1, n - 1)])
+            (au, av), (bu, bv) = (((q[0] - o[0]) / (math.dist(o, q) or 1), (q[1] - o[1]) / (math.dist(o, q) or 1)) for o, q in ((a, p), (p, b)))
+            k = w / 2 / (1 + au * bu + av * bv)  # di ujung garis terbuka salah satu arahnya nol
+            sides.append([(p[0] + s * k * (av + bv), p[1] - s * k * (au + bu), h) for s in (-1, 1)])
+        for (a, b), (c, d) in zip(sides, sides[1:] + (sides[:1] if closed else [])):
+            self.quad([a, b, d, c], "t-plester", color, (0, 0, 1))
 
     def tank(self, u, v, h, color="#c8402f"):
         """Tandon air di atap."""
@@ -1065,6 +1087,176 @@ def monumen(M, b):
     g.emblem(0, 0, H + 0.78, 1.2, out, petal="#f1f2ec", back=True)
 
 
+# ---------- Lapangan ----------
+# Kompleks voli, tenis, dan basket: ukuran dan letaknya dari citra satelit, bentuk tiang, pagar, dan warnanya dari foto 2019-2026.
+MERAH, HIJAU = "#b9655a", "#5f8d6e"
+
+
+def busur(u, v, r, a0=0.0, a1=360.0, n=32):
+    """Titik busur berjari-jari r; sudut dalam derajat dari +u ke +v. Lingkaran penuh tanpa titik penutup."""
+    k = n if a1 - a0 >= 360 else n - 1
+    return [(u + r * math.cos(math.radians(a0 + (a1 - a0) * i / k)), v + r * math.sin(math.radians(a0 + (a1 - a0) * i / k))) for i in range(n)]
+
+
+def jaring(g, a, b, h0, h1, color, out=None):
+    """Bidang jaring tembus pandang, tergambar dari dua sisi."""
+    g.quad([(*a, h0), (*b, h0), (*b, h1), (*a, h1)], "t-jaring", color, out)
+
+
+def pagar(M, b):
+    """Pagar kawat berjaring hijau: tiang tiap ±3 m, pipa mendatar di atas, tengah, dan bawah."""
+    g = Gedung(M, b)
+    n, e = max(1, round(g.L / 3)), g.L / 2
+    for i in range(n + 1):
+        g.column(-e + g.L * i / n, 0, 0.045, -SINK, g.h, "#7f958a", seg=6)
+    for h in (0.12, g.h / 2, g.h - 0.05):
+        g.box(-e, e, -0.025, 0.025, h, h + 0.05, color="#7f958a")
+    jaring(g, (-e, 0), (e, 0), 0.12, g.h, "#3f8f6c")
+
+
+def net(g, u, v, w, h0, h1, color, axis):
+    """Net selebar w m dengan dua tiang dan pita putih di tepi atasnya."""
+    P = (lambda t, k=0: (u + t, v + k)) if axis == "u" else (lambda t, k=0: (u + k, v + t))
+    for t in (-w / 2, w / 2):
+        g.column(*P(t), 0.05, 0, h1 + 0.05, "#e8eae6", seg=8)
+    jaring(g, P(-w / 2), P(w / 2), h0, h1, color)
+    g.bar((*P(-w / 2), h1), (*P(w / 2), h1), 0.03, "#f7f7f4")
+
+
+def ring_basket(g, u, v, s):
+    """Tiang hitam di belakang garis akhir v; papan kaca berbingkai putih menghadap ke -s."""
+    hitam, papan = "#25282b", v - s * 1.2
+    g.column(u, v + s * 0.6, 0.11, 0, 3.5, hitam, seg=8)
+    for h0, h1 in ((3.4, 3.62), (2.9, 3.15)):
+        g.bar((u, v + s * 0.6, h0), (u, papan + s * 0.03, h1), 0.05, hitam)
+    g.box(u - 0.9, u + 0.9, papan - 0.02, papan + 0.02, 2.9, 3.95, color=hitam)
+    muka = papan - s * 0.06
+    for u0, u1, h0, h1, k, c in ((-0.9, 0.9, 2.9, 3.95, 0, "#f7f7f4"), (-0.83, 0.83, 2.97, 3.88, 0.04, "#c3cfd1"), (-0.3, 0.3, 3.05, 3.5, 0.08, hitam), (-0.24, 0.24, 3.11, 3.44, 0.12, "#c3cfd1")):
+        g.wall((u + u0, muka - s * k), (u + u1, muka - s * k), h0, h1, color=c, out=(0, -s))
+    pusat = muka - s * 0.42
+    bibir = busur(u, pusat, 0.2, n=8)
+    g.ring(bibir, 0.02, 3.03, 3.07, color="#d8582a")
+    g.bar((u, muka - s * 0.12, 3.05), (u, pusat + s * 0.24, 3.05), 0.04, "#d8582a")
+    for (a, b), (c, d) in zip(zip(bibir, bibir[1:] + bibir[:1]), zip(*(lambda q: (q, q[1:] + q[:1]))(busur(u, pusat, 0.13, n=8)))):
+        g.quad([(*c, 2.6), (*d, 2.6), (*b, 3.03), (*a, 3.03)], "t-jaring", "#f7f7f4")
+
+
+def lampu(g, u, v, arah):
+    """Tiang lampu 9 m dengan dua lampu sorot; `arah` ke lapangan yang diterangi, sepanjang v."""
+    g.column(u, v, 0.08, 0, 9, "#dfe3e0", seg=8)
+    g.box(u - 0.8, u + 0.8, v - 0.05, v + 0.05, 9, 9.1, color="#dfe3e0")
+    for k in (-0.6, 0.6):
+        g.box(u + k - 0.22, u + k + 0.22, v + arah * 0.2 - 0.12, v + arah * 0.2 + 0.12, 9.1, 9.42, color="#c9cfcc")
+
+
+def kursi_wasit(g, u, v):
+    """Kursi wasit tenis bercat putih di samping net."""
+    for a in (-0.3, 0.3):
+        for b in (-0.35, 0.35):
+            g.bar((u + a, v + b, 0.07), (u + a * 0.75, v + b * 0.75, 1.75), 0.025, "#f3f4f1")
+    g.box(u - 0.28, u + 0.28, v - 0.3, v + 0.3, 1.75, 1.8, color="#f3f4f1")
+    for b in (-0.26, 0.26):
+        g.bar((u, v + b, 1.8), (u, v + b, 2.4), 0.025, "#f3f4f1")
+    g.box(u - 0.025, u + 0.025, v - 0.3, v + 0.3, 2.1, 2.4, color="#f3f4f1")
+
+
+def lapangan_keras(M, l):
+    datar = [b for b in l["blocks"] if b["h"] == 0]
+    *pagar_, bangku = [b for b in l["blocks"] if b["h"] > 0]
+    for b in datar:
+        k = Gedung(M, b)
+        k.solid(k.poly, -SINK, 0.07, "t-beton", MERAH)
+    for b in pagar_:
+        pagar(M, b)
+    g = Gedung(M, datar[0], turn=1)  # sumbu dari petak tenis: u ke timur, v ke selatan, titik nol di tengahnya
+    assert g.ux > 0.9 and g.uz < 0, (g.ux, g.uz)
+    datarkan = lambda pts, h, c: g.quad([(*p, h) for p in pts], "t-beton", c, (0, 0, 1))  # tanpa sisi: tebalnya cuma jarak antibertumpuk
+    cat = lambda u, v, w, p, h=0.11, c=HIJAU: datarkan(rect(u - w / 2, u + w / 2, v - p / 2, v + p / 2), h, c)
+    kotak = lambda u0, u1, v0, v1, h=0.15: g.stripe(rect(u0, u1, v0, v1), h)
+    garis = lambda a, b, h=0.15: g.stripe([a, b], h, closed=False)
+    # Voli 18 x 9 m, net melintang di tengah.
+    u, v = -0.2, -29.1
+    cat(u, v, 18, 9)
+    kotak(u - 8.96, u + 8.96, v - 4.46, v + 4.46)
+    for k in (-3, 0, 3):
+        garis((u + k, v - 4.42), (u + k, v + 4.42))
+    net(g, u, v, 10, 1.43, 2.43, "#f1f1ec", "v")
+    # Dua lapangan tenis, 23,77 x 10,97 m.
+    for u in (-8.4, 8.0):
+        v = -0.5
+        cat(u, v, 10.97, 23.77)
+        kotak(u - 5.44, u + 5.44, v - 11.84, v + 11.84)
+        for k in (-4.115, 4.115):
+            garis((u + k, v - 11.8), (u + k, v + 11.8))
+        for k in (-6.4, 6.4):
+            garis((u - 4.07, v + k), (u + 4.07, v + k))
+        garis((u, v - 6.36), (u, v + 6.36))
+        net(g, u, v, 12.4, 0.12, 1.0, "#39413d", "u")
+        kursi_wasit(g, u + math.copysign(6.9, -u), v)
+    # Dua lapangan basket: kotak penjaga dan lingkaran tengah merah, sisanya hijau.
+    for u in (-8.7, 8.3):
+        v = 38.1
+        cat(u, v, 14.6, 28)
+        datarkan(busur(u, v, 1.8), 0.15, MERAH)
+        kotak(u - 7.26, u + 7.26, v - 13.96, v + 13.96, 0.19)
+        g.stripe(busur(u, v, 1.8), 0.19)
+        for a, b in ((-7.22, -1.84), (1.84, 7.22)):
+            garis((u + a, v), (u + b, v), 0.19)
+        for s in (-1, 1):
+            tepi, dalam = v + s * 13.92, v + s * 8.2
+            cat(u, (v + s * 13.95 + dalam) / 2, 4.9, 5.75, 0.15, MERAH)
+            g.stripe([(u - 2.45, tepi), (u - 2.45, dalam), (u + 2.45, dalam), (u + 2.45, tepi)], 0.19, closed=False)
+            g.stripe(busur(u, dalam, 1.8, 180, 360, 17) if s > 0 else busur(u, dalam, 1.8, 0, 180, 17), 0.19, closed=False)
+            pusat, a = v + s * 12.425, math.degrees(math.acos(6.6 / 6.75))
+            lengkung = busur(u, pusat, 6.75, 180 + a, 360 - a, 25) if s > 0 else busur(u, pusat, 6.75, a, 180 - a, 25)
+            g.stripe([(lengkung[0][0], tepi), *lengkung, (lengkung[-1][0], tepi)], 0.19, closed=False)
+            ring_basket(g, u, v + s * 14, s)
+    for u, v, arah in ((0.5, -22.2, -1), (6.3, -18.2, 1), (-15.2, 1.6, 1), (0.15, 11, -1), (6.1, 18.2, -1), (3.4, 56, -1)):
+        lampu(g, u, v, arah)
+    # Bangku pemain beratap di antara kedua lapangan tenis.
+    k = Gedung(M, bangku)
+    for u in (-2.9, 2.9):
+        for v in (-0.6, 0.6):
+            k.column(u, v, 0.05, 0, 2.15, "#7f958a", seg=8)
+    k.gable(-3, 3, -0.65, 0.65, 2.15, 0.35, 0.25, "t-seng", "#a4615c")
+    for v in (-0.3, 0.3):
+        k.box(-2.7, 2.7, v - 0.2, v + 0.2, 0.42, 0.48, "t-kayu", "#c8b7a8")
+        for u in (-2.4, 0, 2.4):
+            k.box(u - 0.05, u + 0.05, v - 0.15, v + 0.15, 0.07, 0.42, color="#8b8f8a")
+
+
+def lapangan_bola(M, l):
+    """Gawang besi putih bersisi segitiga, letaknya dari citra satelit. Rumputnya tanah biasa. Garisnya perkiraan, dan dilebarkan dari 12 ke 30 cm supaya terbaca di peta."""
+    datar, *gawang = l["blocks"]
+    tiang = [Gedung(M, b) for b in gawang]
+    (ax, az), (bx, bz) = ((k.cx, k.cz) for k in tiang)
+    p = math.dist((ax, az), (bx, bz))
+    dx, dz = (bx - ax) / p, (bz - az) / p
+    e, w = p / 2 - 0.8, 28  # garis gawang di mulut gawang
+    mx, mz = (ax + bx) / 2, (az + bz) / 2
+    g = Gedung(M, dict(y=datar["y"], h=0, pts=[(mx + dx * a - dz * b, mz + dz * a + dx * b) for a, b in rect(-e, e, -w, w)]))
+    kapur = lambda pts, tutup=False: g.stripe(pts, 0.06, 0.3, "#e6e9dc", tutup)
+    kapur(rect(-e, e, -w, w), True)
+    kapur([(0, -w), (0, w)])
+    kapur(busur(0, 0, 9.15, n=48), True)
+    for s in (-1, 1):
+        for panjang, lebar in ((16.5, 20.15), (5.5, 9.15)):
+            kapur([(s * e, -lebar), (s * (e - panjang), -lebar), (s * (e - panjang), lebar), (s * e, lebar)])
+        a = math.degrees(math.acos(5.5 / 9.15))
+        kapur(busur(s * (e - 11), 0, 9.15, *((180 - a, 180 + a) if s > 0 else (-a, a)), 13))
+    for k in tiang:
+        s = math.copysign(1, k.local((mx, mz))[1])  # sisi mulut gawang
+        depan, belakang, r, putih = s * 0.74, -s * 0.74, 0.06, "#f1f2ee"
+        for u in (-3.66, 3.66):
+            k.bar((u, depan, -0.4), (u, depan, 2.44), r, putih)
+            k.bar((u, depan, 2.4), (u, belakang, 0.06), 0.035, putih)
+            k.bar((u, depan, 0.06), (u, belakang, 0.06), 0.035, putih)
+            k.quad([(u, depan, 0.06), (u, belakang, 0.06), (u, depan, 2.4)], "t-jaring", "#dfe7f2")
+        k.bar((-3.72, depan, 2.44), (3.72, depan, 2.44), r, putih)
+        k.bar((-3.66, belakang, 0.06), (3.66, belakang, 0.06), 0.035, putih)
+        k.quad([(-3.66, belakang, 0.06), (3.66, belakang, 0.06), (3.66, depan, 2.4), (-3.66, depan, 2.4)], "t-jaring", "#dfe7f2")
+
+
 JURUSAN = {  # gerbang, kolom, dinding, atap; Lab Teknik Sipil belum ada fotonya, jadi mengikuti tetangganya
     "teknik-mesin": dict(entry="#3aa352", column="#e8ac35", roof="#6f3a3c", name="MESIN"),
     "teknik-kimia": dict(entry="#41c98d", column="#eaae3c", roof="#86464a", board=("TEKNIK KIMIA", 1)),
@@ -1083,6 +1275,8 @@ def lokasi(M, l):
         jurusan(M, blocks[0], **JURUSAN[id])
     elif id in ("fakultas-teknik", "lab-energi"):
         {"fakultas-teknik": teknik_baru, "lab-energi": energi}[id](M, blocks)
+    elif id in ("lapangan-voli", "sport-center"):
+        {"lapangan-voli": lapangan_keras, "sport-center": lapangan_bola}[id](M, l)
     elif id in KHUSUS:
         KHUSUS[id](M, blocks[0])
     else:

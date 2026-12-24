@@ -241,6 +241,18 @@ const teknikRow = (id: string, name: string, osmId: number, prodiId: string, jur
 
 const hukum = osm(1454824738);
 
+/** Batang setebal `w` dari (u0, v0) ke (u1, v1) di kompleks voli, tenis, dan basket: meter ke timur dan selatan dari tengah lapangan tenis. */
+const diLapangan = (u0: number, v0: number, u1: number, v1: number, w = 0.2): Pt[] => {
+  const [u, v, c, s] = [(u0 + u1) / 2, (v0 + v1) / 2, Math.cos(-0.1466), Math.sin(-0.1466)]; // sumbunya serong 8,4° ke utara
+  return slab(-147.3 + u * c - v * s, 46.5 + u * s + v * c, Math.hypot(u1 - u0, v1 - v0), w, (Math.atan2(v1 - v0, u1 - u0) * 180) / Math.PI - 8.4);
+};
+// Pagar kawat dari citra satelit dan foto 2019-2026. Celah di antaranya pintu; letak pintunya sebagian perkiraan.
+const pagarLapangan = [
+  [-10, -37.6, 12.5, -37.6], [-10, -37.6, -10, -19], [12.5, -37.6, 12.5, -24], [12.5, -21.6, 12.5, -19], // voli
+  [-15.8, -19, 9, -19], [11.4, -19, 15.8, -19], [-15.8, 19, 11, 19], [13.4, 19, 15.8, 19], // batas voli-tenis dan tenis-basket
+  [-15.8, -19, -15.8, 56.8], [-15.8, 56.8, 15.8, 56.8], [15.8, -19, 15.8, 26], [15.8, 28.4, 15.8, 47.4], [15.8, 49.8, 15.8, 56.8], // sisi barat, selatan, timur
+].map(([u0, v0, u1, v1]) => block(diLapangan(u0, v0, u1, v1), 3.6, "modern"));
+
 const bukitIndah: Draft[] = [
   {
     id: "gerbang",
@@ -322,11 +334,12 @@ const bukitIndah: Draft[] = [
   },
   {
     id: "lapangan-voli",
-    name: "Lapangan voli dan tenis",
-    aliases: ["voli", "tenis", "lapangan"],
+    name: "Lapangan voli, tenis, dan basket",
+    aliases: ["voli", "tenis", "basket", "lapangan"],
     category: "olahraga",
-    description: "Lapangan voli dan tenis terbuka di sisi Jl. Sumatera, di seberang gedung FISIP.",
-    blocks: [302974311, 302974312, 302974313].map((id) => block(osm(id), 0, "lapangan")),
+    description: "Satu lapangan voli, dua lapangan tenis, dan dua lapangan basket berpagar di sisi Jl. Sumatera, di seberang gedung FISIP.",
+    blocks: [...[302974311, 302974312, 302974313].map((id) => block(osm(id), 0, "lapangan")), ...pagarLapangan, block(diLapangan(0.15, 3.5, 0.15, 9.7, 1.5), 2.4, "modern")], // terakhir: bangku beratap di antara lapangan tenis
+    view: { x: -179.7, z: 49.9, yaw: -1.5 },
   },
   {
     id: "sport-center",
@@ -334,7 +347,8 @@ const bukitIndah: Draft[] = [
     aliases: ["sport center", "sepak bola", "stadion", "olahraga"],
     category: "olahraga",
     description: "Lapangan sepak bola dan area olahraga kampus di sisi barat laut.",
-    blocks: [block(osm(302974320), 0, "lapangan")],
+    blocks: [block(osm(302974320), 0, "lapangan"), ...[slab(-132.4, -185.9, 7.4, 1.6, 41.8), slab(-188.5, -123.2, 7.4, 1.6, 41.8)].map((p) => block(p, 2.44, "modern"))], // dua gawang, dari citra satelit
+    view: { x: -129.3, z: -109.8, yaw: 0.8 },
   },
   {
     id: "perpustakaan",
@@ -502,8 +516,8 @@ const reuleut: Draft[] = [
     aliases: ["auditorium", "wisuda", "aula", "dahlawi"],
     category: "fasilitas",
     description: "Gedung wisuda universitas di sebelah gedung rektorat, pertama dipakai untuk wisuda pada 27–28 Juli 2024.",
-    // Halaman parkir belakang dari citra satelit.
-    blocks: [block(osm(1454824722), 15, "gelap"), block([[-8601, -2969.4], [-8536.8, -2946.6], [-8545.1, -2929.1], [-8620.4, -2962.7]], 0, "plaza")],
+    // Halaman parkir belakang dari citra satelit; pulau rumput dan kanstinnya di `halaman` (scripts/gedung_reuleut.py).
+    blocks: [block(osm(1454824722), 15, "gelap"), block([[-8605.7, -2974.1], [-8542.6, -2951.4], [-8548.7, -2933.4], [-8612.2, -2954.8]], 0, "plaza")],
     view: { x: -8531, z: -3064, yaw: 2.79 }, // dari utara, gerbang berkubah
   },
   {
@@ -516,7 +530,11 @@ const reuleut: Draft[] = [
     // Halaman parkir belakang dari citra satelit.
     blocks: [
       block(osm(1454824724), 12, "gelap"),
-      block([[-8724.4, -3046.9], [-8708.1, -3044.5], [-8714.9, -3020.1], [-8614.4, -2985.6], [-8621.8, -2962.7], [-8718.5, -2992.5], [-8735.4, -3002.9]], 0, "plaza"),
+      block(
+        [[-8723.3, -3043.1], [-8707.2, -3037.6], [-8711.6, -3026.1], [-8620.2, -2991.2], [-8626.9, -2971.4], [-8608.7, -2965.2], [-8610.1, -2961], [-8628.3, -2967.1], [-8630.6, -2960.5], [-8670.2, -2973.9], [-8667.6, -2981.5], [-8736.3, -3004.7]],
+        0,
+        "plaza",
+      ),
     ],
     view: { x: -8625.5, z: -3109, yaw: 2.78 }, // dari utara, menara tengah
   },
@@ -672,16 +690,21 @@ const tambahanReuleut: Block[] = [
   block([[-9264, -3053], [-9229, -3053.5], [-9226, -2959], [-9259, -2957.5]], 14, "baru"), // gedung baru di timur GKU D, belum selesai di citra
   block(slab(-8514.4, -2942, 19.5, 20.5, 18.5), 4, "modern"), // bangunan layanan auditorium
   block(slab(-8526, -2932.5, 17.5, 9, 20), 3.2, "merah"),
-  block(slab(-8717.2, -2961.3, 19.5, 18, 18.5), 3.5, "modern"), // rumah pembangkit rektorat
+  block(slab(-8722.4, -2960.4, 6.7, 18, 18.7), 3.6, "gelap"), // dua bangunan layanan di ujung barat parkir selatan
+  block(slab(-8711.1, -2953.7, 7, 13.5, 18.7), 3.6, "gelap"),
+  block(slab(-8726.1, -3021.6, 6.4, 40.5, 18.7), 2.6, "gelap"), // atap panjang di parkir barat rektorat
   block(rect(-9329.3, -2853.2, -9319, -2832.4), 4, "modern"),
   block(rect(-9329.3, -2828.5, -9320.4, -2808.6), 3.5, "modern"),
   block(slab(-8441.5, -3342, 6, 3.4, 11.7), 3.2, "modern"), // pos jaga gerbang
   ...[-9381.3, -9356.7, -9331.9, -9307.8].map((x, i) => block(rect(x - 11.2, -2793 - 2 * i, x + 11.2, -2778.5 - 2 * i), 3.2, "kaca")),
   ...[rect(-9241.9, -3150.9, -9225.5, -3142.5), rect(-9222.6, -3136.7, -9218.2, -3099.5), rect(-9207.7, -3136.7, -9203.2, -3111.4)].map((p) => block(p, 2.6, "kanopi")),
 ];
-const halamanReuleut: OsmArea[] = [
-  { id: -1, kind: "parking", pts: [[-8507, -3016.4], [-8455.3, -3004.4], [-8473.2, -2943.4], [-8524.6, -2961.2]] }, // parkir timur auditorium
-  { id: -2, kind: "parking", pts: [[-8696.2, -2970.9], [-8552.3, -2923.8], [-8559.5, -2898.6], [-8703, -2947]] }, // parkir selatan
+/** `y`: tinggi teras halaman bila kontur SRTM di sana meleset dari foto. */
+export type Area = OsmArea & { y?: number };
+const halamanReuleut: Area[] = [
+  { id: -1, kind: "parking", pts: [[-8509.4, -3018.8], [-8472.8, -3006.4], [-8471.6, -3010], [-8455.5, -3004.6], [-8477.3, -2940], [-8530, -2957.9]] }, // parkir timur auditorium
+  // Kontur SRTM di sini 6 m; di foto udara lerengnya dari jalan hanya belasan anak tangga.
+  { id: -2, kind: "parking", y: 3.6, pts: [[-8722.8, -2972.7], [-8556.4, -2916.4], [-8563.2, -2896.2], [-8729.6, -2952.5]] }, // parkir selatan
   { id: -3, kind: "grass", pts: rect(-9258, -3136.7, -9228.5, -3114.4) }, // taman Fakultas Kedokteran
 ];
 
@@ -695,7 +718,7 @@ export type Site = {
   tourRoute: string[];
   locations: Location[];
   scenery: Block[]; // bangunan lain (di Bukit Indah kebanyakan rumah dan kantor era ExxonMobil): digambar dan ditabrak, tidak bisa diklik
-  sceneryAreas: OsmArea[];
+  sceneryAreas: Area[];
   roads: OsmRoad[];
   solids: Pt[][]; // semua badan bangunan yang tidak bisa ditembus pemain
 };

@@ -15,6 +15,7 @@ import { openPanel, player } from "./store";
 const INNER = new THREE.Color("#a3c777"); // rumput di area tur
 const OUTER = new THREE.Color("#7fa55c"); // rumput di luar area tur
 const LAWN = new THREE.Color("#98c26a"); // taman yang dirawat
+const FIELD = new THREE.Color("#7fb052"); // rumput lapangan bola
 const DRY = new THREE.Color("#c4b77f"); // bercak rumput kering
 const DRAG = 6; // px; gerakan lebih dari ini dianggap drag menoleh, bukan klik
 
@@ -69,8 +70,9 @@ for (const m of [roadMaterial, kerbMaterial, dashMaterial]) m.side = THREE.Doubl
 const surfaceMaterial = Object.fromEntries(Object.entries(surface).map(([k, c]) => [k, overlay(c, 1)]));
 
 /** Mesh tanah dari grid tinggi; segitiga dibelah sama seperti heightAt supaya pemain menapak tepat di permukaan. */
-function terrainGeometry({ bounds: b, sceneryAreas }: Site, { x0, z0, nx, nz, h }: ReturnType<typeof terrainOf>["grid"]) {
+function terrainGeometry({ bounds: b, locations, sceneryAreas }: Site, { x0, z0, nx, nz, h }: ReturnType<typeof terrainOf>["grid"]) {
   const lawns = sceneryAreas.filter((a) => a.kind === "grass"); // dicat ke warna tanah karena mengikuti kontur
+  const fields = locations.flatMap((l) => l.blocks ?? []).filter((b) => b.style === "lapangan");
   const pos = new Float32Array(nx * nz * 3);
   const col = new Float32Array(nx * nz * 3);
   const uv = new Float32Array(nx * nz * 2); // meter, untuk tekstur rumput
@@ -85,6 +87,7 @@ function terrainGeometry({ bounds: b, sceneryAreas }: Site, { x0, z0, nx, nz, h 
       const patch = Math.sin(x * 0.061 + Math.sin(z * 0.043) * 2) + Math.sin(z * 0.078 + Math.sin(x * 0.029) * 2.4) + Math.sin((x + z) * 0.17);
       c.lerp(DRY, THREE.MathUtils.smoothstep(patch, 0.4, 2.4) * 0.65 * Math.max(0, 1 - Math.max(0, out) / 30));
       if (lawns.some((a) => inside(x, z, a.pts))) c.lerp(LAWN, 0.7);
+      if (fields.some((f) => inside(x, z, f.pts))) c.lerp(FIELD, 0.75);
       col.set(c.toArray(), k * 3);
       uv.set([x, z], k * 2);
     }
@@ -163,7 +166,7 @@ function Building({ parts, style, lit, hidden }: { parts: Parts; style: Building
 }
 
 const Model = ({ parts, lit }: { parts: Part[]; lit?: boolean }) =>
-  parts.map((p, i) => <mesh key={i} geometry={p.geometry} material={lit ? p.lit : p.plain} castShadow receiveShadow raycast={() => null} />);
+  parts.map((p, i) => <mesh key={i} geometry={p.geometry} material={lit ? p.lit : p.plain} castShadow={!p.plain.transparent} receiveShadow raycast={() => null} />);
 
 /** Model bertekstur; null selama diunduh atau jika gagal. */
 function useModel(site: CampusId) {
@@ -195,7 +198,7 @@ function useModel(site: CampusId) {
 }
 
 /**
- * Di tur: klik tanah untuk berjalan, klik gedung membuka panel. Dengan `onPick` (peta 3D) hanya gedung yang bisa diklik.
+ * Di tur: klik tanah untuk berjalan, klik gedung membuka panel. Dengan `onPick` (peta 3D) yang bisa diklik gedung dan lapangannya.
  * Pasang dengan key={site.id}, supaya model kampus sebelumnya tidak sempat tampil di kampus yang baru.
  */
 export default function Exterior({ site, onPick }: { site: Site; onPick?: (id: string) => void }) {
@@ -205,6 +208,17 @@ export default function Exterior({ site, onPick }: { site: Site; onPick?: (id: s
   useCursor(hover !== null);
   const model = useModel(site.id);
   const mesh = meshesOf(site);
+  const target = (id: string) => ({
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation();
+      if (e.delta <= DRAG) pick(id);
+    },
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      e.stopPropagation();
+      setHover(id);
+    },
+    onPointerOut: () => setHover((h) => (h === id ? null : h)),
+  });
 
   return (
     <group position={[site.origin[0], 0, site.origin[1]]}>
@@ -230,21 +244,11 @@ export default function Exterior({ site, onPick }: { site: Site; onPick?: (id: s
       {mesh.locations.map((l) => (
         <group key={l.id}>
           {l.areas.map((a, i) => (
-            <mesh key={i} geometry={a.geometry} material={surfaceMaterial[a.style]} receiveShadow onClick={ground} />
+            // Lapangan digantikan modelnya (lantai bercat, garis, dan rumput tanah), tetapi tetap menangkap klik.
+            <mesh key={i} visible={!(model && a.style === "lapangan")} geometry={a.geometry} material={surfaceMaterial[a.style]} receiveShadow {...(onPick ? target(l.id) : { onClick: walkTo })} />
           ))}
           {l.buildings.length > 0 && (
-            <group
-              name={`loc:${l.id}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (e.delta <= DRAG) pick(l.id);
-              }}
-              onPointerOver={(e) => {
-                e.stopPropagation();
-                setHover(l.id);
-              }}
-              onPointerOut={() => setHover((h) => (h === l.id ? null : h))}
-            >
+            <group name={`loc:${l.id}`} {...target(l.id)}>
               {l.buildings.map((b, i) => (
                 <Building key={i} parts={b.parts} style={b.style} lit={hover === l.id} hidden={!!model} />
               ))}

@@ -4,7 +4,7 @@
 #   blender -b --factory-startup -P scripts/tekstur.py        (sekali saja, tekstur gedung)
 #   blender -b -P scripts/render-maket.py -- <tugas> <folder keluaran> [frame awal] [frame akhir]
 # Tugas: hero, hero-tegak (frame video), tempat (gambar potret), maket:<id> (frame putar), kampus (maket utuh),
-# glb (model untuk /tour dan /peta; argumen berikutnya nama berkas, misalnya kampus.v1), uji:<id>[:<azimut>[:<tinggi>]] (satu gedung dari dekat, untuk memeriksa), cek (bidang bertumpuk yang bisa berkedip).
+# glb (model untuk /tour dan /peta; argumen berikutnya nama berkas, misalnya kampus.v1), uji:<id>[:<azimut>[:<tinggi>]] (satu gedung dari dekat, untuk memeriksa), cek (bidang bertumpuk yang bisa berkedip dan lubang; argumen berikutnya `tumpuk` atau `lubang` untuk salah satunya).
 # Koordinat data (x timur, z selatan) menjadi Blender (x, -z), 1 unit = 1 m.
 import json, math, os, random, sys
 
@@ -15,7 +15,7 @@ from mathutils import Vector, noise
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, f"{ROOT}/scripts")
 import gedung, gedung_reuleut  # noqa: E402  (berkas di folder yang sama; Blender tidak menambahkannya ke sys.path)
-from gedung import Mesh, frame, rgb  # noqa: E402
+from gedung import Mesh, rgb  # noqa: E402
 
 VARIAN = "-reuleut" if os.environ.get("KAMPUS") == "reuleut" else ""
 kampus = gedung_reuleut if VARIAN else gedung
@@ -139,7 +139,7 @@ def leaf_material():
     return m
 
 
-ROUGH = {"plester": 0.85, "seng": 0.45, "genteng": 0.6, "beton": 0.95, "kisi": 0.7, "kayu": 0.7, "bata": 0.9, "kaca": 0.08, "bukaan": 0.25}
+ROUGH = {"plester": 0.85, "seng": 0.45, "genteng": 0.6, "beton": 0.95, "kisi": 0.7, "kayu": 0.7, "bata": 0.9, "kaca": 0.08, "bukaan": 0.25, "jaring": 0.8}
 
 
 def ground_material():
@@ -198,8 +198,10 @@ def texture(name, haze=True):
     l.new(c.outputs["Color"], next(i for i in x.inputs if i.type == "RGBA" and i.name == "B"))
     l.new(next(o for o in x.outputs if o.type == "RGBA"), b.inputs["Base Color"])
     b.inputs["Roughness"].default_value = ROUGH[name]
-    m.use_backface_culling = True  # satu sisi, sama seperti di three.js
-    if haze:
+    m.use_backface_culling = name != "jaring"  # satu sisi, sama seperti di three.js
+    if name == "jaring":
+        l.new(t.outputs["Alpha"], b.inputs["Alpha"])
+    elif haze:
         wrap(m)
     return m
 
@@ -264,7 +266,6 @@ def reset():
         "tanah": ground_material(),
         "jauh": material("jauh", "#86a95f", 0.95, vary=0.1, scale=0.05),
         "putih": material("putih", "#f6f3ea", 0.7),
-        "kusen": material("kusen", "#fbfaf6", 0.6),
         "pelataran": material("pelataran", "#d6d0c3", 0.9),
         "figur": material("figur", "#fbf7ee", 0.6),
         "kayu": material("kayu", "#d8b98c", 0.55, vary=0.08, scale=0.4),
@@ -314,26 +315,6 @@ def plant(trees, meshes, coll):
         coll.objects.link(o)
 
 
-def props(M):
-    """Net dan gawang supaya lapangan terbaca sebagai lapangan."""
-    for l in S["locations"]:
-        for b in l["blocks"] if l["id"] in ("sport-center", "lapangan-voli") else []:
-            cx, cz, ux, uz, L, B = frame([tuple(p) for p in b["pts"]])
-            at = lambda u, v: (cx + u * ux - v * uz, cz + u * uz + v * ux)
-            bar = lambda u0, v0, u1, v1, w, y0, y1, m: M.prism(
-                [at(u0 - w, v0 - w), at(u1 + w, v0 - w), at(u1 + w, v1 + w), at(u0 - w, v1 + w)], b["y"] + y0, b["y"] + y1, m)
-            if l["id"] == "sport-center":
-                for s in (-1, 1):
-                    u = s * (L / 2 - 4)
-                    bar(u, -3.7, u, -3.7, 0.09, 0, 2.5, "kusen"), bar(u, 3.7, u, 3.7, 0.09, 0, 2.5, "kusen")
-                    bar(u, -3.7, u, 3.7, 0.09, 2.4, 2.58, "kusen")
-            else:
-                for c, w in [(-B / 4, B / 4), (B / 4, B / 4)] if B >= 28 else [(0, B / 2)]:
-                    e = w - 1.2
-                    bar(0, c - e, 0, c - e, 0.06, 0, 1.3, "batang"), bar(0, c + e, 0, c + e, 0.06, 0, 1.3, "batang")
-                    bar(0, c - e, 0, c + e, 0.02, 0.35, 1.05, "kusen")
-
-
 def people(M, seed, x, z, r, n):
     rnd = random.Random(seed)
     for _ in range(n):
@@ -363,7 +344,6 @@ def campus_scene(mats, trees, crowd=False):
     far.build("dataran", c, mats)
     M = Mesh()
     buildings(M)
-    props(M)
     if crowd:
         for i, l in enumerate(S["locations"]):
             people(M, i, l["view"]["x"], l["view"]["z"], 9, 4)
@@ -637,7 +617,6 @@ def whole(w=1400, h=900, samples=48):
     disc(M, c, mats, cx, cz, R)
     near = lambda x, z, m: math.hypot(x - cx, z - cz) < R - m
     buildings(M, lambda x, z: near(x, z, 4))
-    props(M)
     M.build("gedung", c, mats)
     plant([t for t in S["trees"] if near(t["x"], t["z"], 6)], trees, c)
     light((0.62, -0.3, 0.5), sun=3.4, sky=0.7, soft=2)
@@ -687,17 +666,28 @@ def export(path):
                               export_vertex_color="MATERIAL", export_yup=True, export_animations=False, export_apply=False)
 
 
-def check():
-    """Cari bidang yang bertumpuk di seluruh kampus, juga antargedung; mengembalikan jumlahnya sebagai kode keluar."""
-    M = Mesh()
-    buildings(M)
-    found = sorted(gedung.overlaps(M), key=lambda f: -f[0])
-    for f in found:
-        near = min(((math.hypot(f[4][0] - x, -f[4][1] - z), l["id"]) for l in S["locations"] for b in l["blocks"] for x, z in b["pts"]), default=(0, ""))
-        print("TUMPUK", near[1], *f)
-    print("TUMPUK total", len(found), "dari", len(M.f), "muka")
-    bad = holes()
-    return min(len(found) + bad, 99)
+def opaque(M):
+    """Buang jaring tembus pandang: dua sisi, dan boleh menempel di pipa pagarnya."""
+    keep = [k for k, m in enumerate(M.m) if M.mats[m] != "t-jaring"]
+    M.f, M.m = [M.f[k] for k in keep], [M.m[k] for k in keep]
+
+
+def check(part):
+    """Cari bidang yang bertumpuk di seluruh kampus, juga antargedung, lalu lubang; mengembalikan jumlahnya sebagai kode keluar."""
+    bad = 0
+    if part != "lubang":
+        M = Mesh()
+        buildings(M)
+        opaque(M)
+        found = sorted(gedung.overlaps(M), key=lambda f: -f[0])
+        for f in found:
+            near = min(((math.hypot(f[4][0] - x, -f[4][1] - z), l["id"]) for l in S["locations"] for b in l["blocks"] for x, z in b["pts"]), default=(0, ""))
+            print("TUMPUK", near[1], *f)
+        print("TUMPUK total", len(found), "dari", len(M.f), "muka")
+        bad += len(found)
+    if part != "tumpuk":
+        bad += holes()
+    return min(bad, 99)
 
 
 def holes():
@@ -712,6 +702,7 @@ def holes():
     for name, draw in jobs:
         M = Mesh()
         draw(M)
+        opaque(M)
         tree = BVHTree.FromPolygons(M.v, M.f)
         ground = max(b["y"] for b in (next(l["blocks"] for l in S["locations"] if l["id"] == name) if not name.startswith("lain-") else [S["scenery"][int(name[5:])]]))
         top = [v for v in M.v if v[2] > ground]
@@ -773,7 +764,7 @@ def main(task, out, first=0, last=None):
     elif task == "glb":
         export(f"{out}/{first or 'kampus'}.glb")
     elif task == "cek":
-        raise SystemExit(check())
+        raise SystemExit(check(first))
     elif task.startswith("uji:"):
         for one in task[4:].split(","):
             closeup(*one.split(":"))

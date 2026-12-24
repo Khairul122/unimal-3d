@@ -1,7 +1,7 @@
 import { centroid, siteAt, sites, type CampusId, type Pt, type Site } from "../data/campus.ts";
 import { elevation } from "../data/elevation.ts";
 import { elevation as elevationReuleut } from "../data/elevation-reuleut.ts";
-import { distance } from "./collide.ts";
+import { distance, inside } from "./collide.ts";
 
 // Kontur tanah dari SRTM 30 m, dihaluskan karena SRTM ikut mengukur tajuk pohon. Gedung, lapangan, dan
 // halaman berdiri di "teras" datar; tanah di sekelilingnya melandai ke kontur asli (makin dalam galian, makin panjang lerengnya).
@@ -97,10 +97,11 @@ function build({ locations, scenery, sceneryAreas }: Site, E: Elevation) {
       ];
       return [...blocks.map((b) => pad(b.pts, y)), pad(walk, y)];
     }),
-    ...scenery.map((b) => pad(b.pts, level(b.pts))),
     // Rumput mengikuti kontur (bisa ratusan meter); lapangan dan kolam didatarkan.
-    ...sceneryAreas.filter((a) => a.kind !== "grass").map((a) => pad(a.pts, level(a.pts))),
+    ...sceneryAreas.filter((a) => a.kind !== "grass").map((a) => pad(a.pts, a.y ?? level(a.pts))),
   ];
+  // Bangunan lain mengikuti konturnya sendiri, kecuali yang berdiri di atas halaman: setinggi halamannya.
+  pads.push(...scenery.map((b) => pad(b.pts, pads.find((p) => inside(...centroid(b.pts), p.pts))?.y ?? level(b.pts))));
   const padOf = new Map(pads.map((p) => [p.pts, p.y]));
 
   /** Tinggi lantai teras untuk poligon gedung/area dari data kampus. */

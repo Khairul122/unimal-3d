@@ -102,7 +102,7 @@ node scripts/export-scene.ts bukit-indah
 python scripts/paint-ground.py
 blender -b --factory-startup -P scripts/tekstur.py   # first run, or when textures change
 blender -b --factory-startup -P scripts/render-maket.py -- cek .
-blender -b --factory-startup -P scripts/render-maket.py -- glb public/models kampus.v5
+blender -b --factory-startup -P scripts/render-maket.py -- glb public/models kampus.v6
 ```
 
 For Reuleut, export with `node scripts/export-scene.ts reuleut` and set the environment variable `KAMPUS=reuleut` for the other commands. `cek` looks for overlapping faces and holes. After exporting, update the file name in `components/tour/model.ts`. The full process is in [TECH.md §7.3](TECH.md).

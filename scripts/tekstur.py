@@ -201,6 +201,16 @@ TILES = {  # nama: (relief, lebar m, tinggi m, piksel); ukuran meter sama dengan
 }
 
 
+def jaring(px=256, n=8):
+    """Kawat harmonika berlapis jaring tipis: putih, bentuknya di kanal alfa. Tidak perlu dirender."""
+    x, y = np.meshgrid(np.arange(px) / px, np.arange(px) / px)
+    wire = np.minimum(near((x + y) * n, 1), near((x - y) * n, 1))
+    im = bpy.data.images.new("jaring", px, px, alpha=True)
+    im.pixels.foreach_set(np.dstack([np.ones((px, px, 3)), 0.16 + 0.7 * np.clip((0.1 - wire) / 0.06, 0, 1)]).astype(np.float32).ravel())
+    im.filepath_raw, im.file_format = f"{OUT}/jaring.png", "PNG"
+    im.save()
+
+
 def render(name):
     make, w, h, px = TILES[name]
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -262,5 +272,5 @@ def render(name):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for name in sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else TILES:
-        render(name)
+    for name in sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [*TILES, "jaring"]:
+        jaring() if name == "jaring" else render(name)
