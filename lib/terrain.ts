@@ -85,7 +85,7 @@ function build({ locations, scenery, sceneryAreas }: Site, E: Elevation) {
     ...locations.flatMap((l) => {
       const blocks = l.blocks ?? [];
       if (!blocks.length) return [];
-      const y = contour(l.view.x, l.view.z);
+      const y = l.y ?? contour(l.view.x, l.view.z);
       const [cx, cz] = centroid(blocks.flatMap((b) => b.pts));
       const len = Math.hypot(cx - l.view.x, cz - l.view.z) || 1;
       const [nx, nz] = [(-(cz - l.view.z) / len) * WALK, ((cx - l.view.x) / len) * WALK];

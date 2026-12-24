@@ -5,11 +5,11 @@ import type { CampusId } from "@/data/campus";
 // Sebelum selesai diunduh, atau jika gagal, Exterior tetap menggambar gedung sederhana dari poligon.
 
 // Ganti versinya setiap model diekspor ulang, supaya cache lama tidak terpakai.
-const MODEL: Record<CampusId, string> = { "bukit-indah": "/models/kampus.v5.glb", reuleut: "/models/reuleut.v1.glb" };
+const MODEL: Record<CampusId, string> = { "bukit-indah": "/models/kampus.v5.glb", reuleut: "/models/reuleut.v2.glb" };
 
 export type Part = { geometry: THREE.BufferGeometry; plain: THREE.Material; lit: THREE.Material };
-/** `parts` per nama node: `loc:<id>` untuk lokasi, `lain` untuk bangunan lain. */
-export type CampusModel = { parts: Record<string, Part[]>; grass: THREE.Texture; asphalt: THREE.Texture };
+/** `parts` per nama node: `loc:<id>` untuk lokasi, `lain` untuk bangunan lain, `halaman` untuk lantai luar (hanya Reuleut). */
+export type CampusModel = { parts: Record<string, Part[]>; grass: THREE.Texture; asphalt: THREE.Texture; concrete: THREE.Texture };
 
 /** Tekstur berulang dengan koordinat dalam meter. */
 async function tile(name: string, metres: number) {
@@ -26,10 +26,11 @@ async function load(site: CampusId): Promise<CampusModel> {
     import("three/examples/jsm/loaders/GLTFLoader.js"),
     import("three/examples/jsm/libs/meshopt_decoder.module.js"),
   ]);
-  const [{ scene }, grass, asphalt] = await Promise.all([
+  const [{ scene }, grass, asphalt, concrete] = await Promise.all([
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(MODEL[site]),
     tile("rumput", 6),
     tile("aspal", 8),
+    tile("lantai", 12),
   ]);
   const lit = new Map<THREE.Material, THREE.Material>();
   const parts: CampusModel["parts"] = {};
@@ -46,7 +47,7 @@ async function load(site: CampusId): Promise<CampusModel> {
       }
       (parts[node.userData.name] ??= []).push({ geometry: o.geometry, plain, lit: lit.get(plain)! });
     });
-  return { parts, grass, asphalt };
+  return { parts, grass, asphalt, concrete };
 }
 
 const models: Partial<Record<CampusId, Promise<CampusModel>>> = {};

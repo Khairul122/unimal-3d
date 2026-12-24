@@ -16,6 +16,7 @@ OGE = [(0, 0), (0.015, 0.16), (0.06, 0.33), (0.14, 0.48), (0.24, 0.58), (0.33, 0
 RUNCING = [(0, 0), (0.02, 0.24), (0.08, 0.46), (0.17, 0.64), (0.29, 0.79), (0.41, 0.9), (0.5, 1)]
 BULAT = [(0.5 - math.cos(math.pi * k / 12) / 2, math.sin(math.pi * k / 12)) for k in range(7)]
 tanah = None  # tinggi tanah (x, z); diisi render-maket.py untuk benda yang mengikuti lereng
+kisi = None  # (x0, z0, sel) kisi mesh tanah, juga dari render-maket.py
 
 
 class Sisi:
@@ -124,16 +125,32 @@ def tangga(g, u0, u1, v, n, h, run=0.4, color="#d8d4c8"):
         g.box(u0, u1, v, v + run * (n - k), -SINK, h * (k + 1) / n, "t-beton", color)
 
 
+def setinggi_tanah(g, p, h=0.0):
+    """Titik (u, v) di ketinggian h di atas tanah."""
+    x, y, _ = g.at(*p, 0)
+    return (*p, tanah(x, -y) - g.y + h)
+
+
+def selimut(g, pts, color="#cdc1aa", mat="t-lantai", h=0.07):
+    """Lantai yang menempel di tanah: denah cembung dipotong menurut segitiga mesh tanah, jadi rumput tidak pernah menembusnya."""
+    (x0, z0, c), (w, t) = kisi, gedung.TILE[mat[2:]]
+    lantai = lambda q: g.quad([setinggi_tanah(g, p, h) for p in q], mat, color, (0, 0, 1), [(u / w, v / t) for u, v in q])
+    dunia = [g.at(*p, 0) for p in pts]
+    I, J = (range(math.floor((min(k) - o) / c), math.floor((max(k) - o) / c) + 1) for k, o in (([p[0] for p in dunia], x0), ([-p[1] for p in dunia], z0)))
+    tinggi = [tanah(x0 + i * c, z0 + j * c) for i in (*I, I[-1] + 1) for j in (*J, J[-1] + 1)]
+    if max(tinggi) - min(tinggi) < 0.01:  # teras datar: cukup satu bidang
+        return lantai(pts)
+    for i in I:
+        for j in J:
+            P, Q, R, T = (g.local((x0 + (i + a) * c, z0 + (j + b) * c)) for a, b in ((0, 0), (1, 0), (0, 1), (1, 1)))
+            for q in (gedung.clip(pts, [P, Q, R]), gedung.clip(pts, [Q, T, R])):
+                if len(q) > 2 and gedung.area(q) > 1e-3:
+                    lantai(q)
+
+
 def jalan_setapak(g, u0, u1, v0, v1, color="#e6e2d8", mat="t-beton"):
     """Bidang tipis yang mengikuti lereng tanah."""
-    n, m = math.ceil((u1 - u0) / 1.2), math.ceil((v1 - v0) / 1.2)
-    P = lambda i, j: (u0 + (u1 - u0) * i / n, v0 + (v1 - v0) * j / m)
-    H = lambda u, v: tanah(g.at(u, v, 0)[0], -g.at(u, v, 0)[1]) - g.y + 0.08
-    for i in range(n):
-        for j in range(m):
-            q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]
-            g.quad([(*x, H(*x)) for x in q[:3]], mat, color, (0, 0, 1))
-            g.quad([(*x, H(*x)) for x in (q[0], q[2], q[3])], mat, color, (0, 0, 1))
+    selimut(g, rect(u0, u1, v0, v1), color, mat)
 
 
 def rebah(g, teks, u, v, h, size, color):
@@ -1025,6 +1042,123 @@ def asrama(M, b):
         g.column(u, W + 2.6, 0.16, -SINK, 2.6, seg=8)
 
 
+# ---------- Halaman parkir rektorat dan auditorium ----------
+# Diukur dari citra satelit Google 2026 dalam (u, v) meter: u ke timur sepanjang jalan di antara rektorat dan parkir selatan,
+# v ke selatan, dari simpang di selatan auditorium. Tiap halaman: persegi beton, pulau rumput, dan tepi tanpa kanstin.
+HALAMAN = [
+    (  # belakang dan barat rektorat, jalan setapak ke auditorium, lalu belakang dan sisi barat auditorium
+        [(-196.5, -189, -78, -54), (-207, -189, -54, -13.5), (-189, -92.7, -42.5, -13.5), (-134.5, -131, -13.5, -3), (-125, -117.5, -13.5, -3),
+         (-117.5, -92.7, -13.5, -5.5), (-92.7, -73.5, -17, -12.5),
+         (-73.5, -6.5, -27, -6), (-73.5, -69, -85, -27), (-41.5, -35.5, -6, -3)],
+        [(-192.3, -192, -46, -33), (-194, -191.5, -33, -19.5), (-191.5, -130.5, -21, -19.5), (-115, -92.7, -20.5, -19), (-117.5, -114, -24.5, -19),
+         (-131, -125, -20, -13.5), (-126.5, -124.5, -24.5, -20), (-117.5, -114.5, -8.5, -5.5), (-43, -41.5, -9, -6), (-35.5, -31, -8, -6)],
+        [(-190, -91, -79, -37), (-70.5, 0, -86, -26), (-135, -35, -3.1, -2.9)],
+    ),
+    (  # parkir selatan
+        [(-184, -8.3, 12.5, 33.8)],
+        [(-163.5, -157, 16.5, 18.5), (-165, -159, 30, 33.8), (-147.5, -142, 12.5, 31), (-152, -137, 31, 33.8),
+         (-131, -119.5, 17, 19), (-127.5, -123.5, 19, 31), (-132, -119, 31, 33.8), (-107, -103.5, 12.5, 31), (-111, -99, 31, 33.8),
+         (-90, -79, 17, 19), (-87, -83, 19, 31), (-90.5, -79, 31, 33.8), (-67.5, -63.5, 12.5, 29.5), (-70, -57.5, 29.5, 32.5),
+         (-51, -39, 15, 17), (-47, -43.5, 17, 29.5), (-50, -38, 29.5, 32), (-31, -19, 14.5, 16), (-27.5, -23.5, 16, 29), (-31, -19, 29, 32)],
+        [(-185, 0, 33.7, 33.9), *((u - 1.3, u + 1.3, 12.4, 12.6) for u in (-154.2, -115.8, -74.8, -35.2))],
+    ),
+    (  # parkir timur, dua petak yang dipisah jalur rumput
+        [(3.4, 59, -75.5, -35.2), (3.4, 42, -99.5, -78.2), (42, 59, -103.3, -78.2)],
+        [(5.5, 8.7, -63, -41.5), (8.7, 13, -43.7, -41.5), (8.7, 12.5, -64, -62), (20.5, 30, -69.5, -67.2), (24.2, 27.3, -67.2, -44.3), (21, 30.5, -44.3, -42),
+         (40.3, 49.4, -69, -67), (43.4, 46.3, -67, -44.3), (40, 49.4, -44.3, -42), (3.4, 10, -80.2, -78.2), (3.4, 8, -98, -83.5),
+         (10.5, 41.5, -92.6, -92.3), (10.4, 10.7, -94.5, -91), (41.3, 41.6, -94, -90.5), (10.5, 41.5, -85.8, -85.5), (10.4, 10.7, -88, -84.5), (41.3, 41.6, -87, -83.5),
+         (44.8, 47, -101.5, -83), (52.4, 52.7, -99.7, -83), (50.8, 54.2, -99.9, -99.6), (50.8, 54.2, -83.2, -82.9)],
+        [(3.3, 3.5, -100, -35), (6, 34, -35.3, -35.1)],
+    ),
+]
+KANSTIN = 0.15
+
+
+def kanstin(g, a, b, k):
+    """Kanstin bercat kuning-hitam dari a ke b; `k` = arah ke sisi rumputnya."""
+    n = max(1, round(math.dist(a, b) / 2))
+    titik = [tuple(p + (q - p) * i / n for p, q in zip(a, b)) for i in range(n + 1)]
+    tinggi = [setinggi_tanah(g, p)[2] for p in titik]
+    if max(tinggi) - min(tinggi) < 0.01:
+        titik = [a, b]
+    luar = lambda p: (p[0] + k[0] * KANSTIN, p[1] + k[1] * KANSTIN)
+    H = lambda p, h: (*p, setinggi_tanah(g, p, h)[2])
+    def bidang(p, q, r, s, out, t0, t1):  # p-q kaki, r-s bibir
+        g.quad([p, q, r, s], "t-kanstin", "#ffffff", out, [(t0, 0), (t1, 0), (t1, 1), (t0, 1)])
+    for p, q in zip(titik, titik[1:]):
+        t0, t1, r, s = math.dist(a, p), math.dist(a, q), luar(q), luar(p)
+        bidang(H(p, 0), H(q, 0), H(q, 0.22), H(p, 0.22), (-k[0], -k[1], 0), t0, t1)
+        bidang(H(p, 0.22), H(q, 0.22), H(r, 0.22), H(s, 0.22), (0, 0, 1), t0, t1)
+        bidang(H(s, -0.3), H(r, -0.3), H(r, 0.22), H(s, 0.22), (*k, 0), t0, t1)
+    d = ((b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b))
+    for p, s in ((a, -1), (b, 1)):
+        bidang(H(p, -0.3), H(luar(p), -0.3), H(luar(p), 0.22), H(p, 0.22), (d[0] * s, d[1] * s, 0), 0, 0.2)
+
+
+def petak(g, isi, pulau, buka):
+    """Satu halaman beton: gabungan persegi `isi` (u0, u1, v0, v1) dikurangi `pulau`; tepinya berkanstin kecuali yang di dalam `buka`."""
+    us, vs = (sorted({r[k] for r in (*isi, *pulau) for k in ks}) for ks in ((0, 1), (2, 3)))
+    di = lambda u, v, daftar: any(r[0] < u < r[1] and r[2] < v < r[3] for r in daftar)
+    tengah = lambda s, i: (s[i] + s[i + 1]) / 2
+    beton = {(i, j) for i in range(len(us) - 1) for j in range(len(vs) - 1) if di(tengah(us, i), tengah(vs, j), isi) and not di(tengah(us, i), tengah(vs, j), pulau)}
+    sisa = set(beton)
+    for i, j in sorted(beton):  # petak bersebelahan digabung menjadi persegi sebesar mungkin
+        if (i, j) in sisa:
+            e, f = i + 1, j + 1
+            while (e, j) in sisa:
+                e += 1
+            while all((k, f) in sisa for k in range(i, e)):
+                f += 1
+            sisa -= {(k, m) for k in range(i, e) for m in range(j, f)}
+            selimut(g, rect(us[i], us[e], vs[j], vs[f]))
+    for datar, A, B in ((True, us, vs), (False, vs, us)):  # garis tepi sejajar u, lalu sejajar v
+        uv = lambda a, b: (a, b) if datar else (b, a)
+        ada = lambda a, b: uv(a, b) in beton
+        for b in range(len(B)):
+            tepi = lambda a: 0 if a >= len(A) - 1 or di(*uv(tengah(A, a), B[b]), buka) else ada(a, b) - ada(a, b - 1)
+            sudut = lambda a: sum(ada(x, y) for x in (a - 1, a) for y in (b - 1, b))
+            # Di sudut luar garis u diperpanjang, di sudut dalam garis v dipendekkan: tiap sudut diisi satu kanstin saja.
+            ujung = lambda a: KANSTIN * ((sudut(a) == 1) if datar else -(sudut(a) == 3))
+            a = 0
+            while a < len(A) - 1:
+                s, e = tepi(a), a + 1
+                while s and tepi(e) == s:
+                    e += 1
+                t0, t1 = A[a] - ujung(a), A[e] + ujung(e)
+                if s and t1 - t0 > 0.01:
+                    kanstin(g, uv(t0, B[b]), uv(t1, B[b]), uv(0, -s))
+                a = e
+
+
+def tangga_lereng(g, u0, u1, v0, v1, naik=0.17):
+    """Tangga beton dari jalan (v0) naik ke halaman (v1): tiap anak tangga mulai di tempat lereng mencapai tingginya."""
+    H = lambda v: max(setinggi_tanah(g, (u, v), 0.03)[2] for u in (u0, (u0 + u1) / 2, u1))
+    mulai, h, n = v0, H(v0), round((v1 - v0) / 0.05)
+    for k in range(1, n + 1):
+        v = v0 + (v1 - v0) * k / n
+        if H(v) > h or k == n:
+            g.box(u0, u1, mulai, v, h - 1.2, h, "t-beton", "#d6d1c4")
+            for u in (u0 - 0.2, u1):
+                g.box(u, u + 0.2, mulai, v, h - 1.2, h + 0.15, "t-beton", "#ebe8de")
+            mulai, h = v, min(h + naik, H(v1))
+
+
+def halaman(M, S):
+    """Semua lantai luar kampus Reuleut: empat halaman parkir berpulau rumput, tangganya, dan pelataran kecil di lokasi lain."""
+    # Titik nol (u, v) di data (-8544.5, -2925.6); denah adegan dikurangi `origin` Reuleut di data/campus.ts (-8845, -3085).
+    uv = lambda u, v: (300.5 + u * 0.9473 - v * 0.3203, 159.4 + u * 0.3203 + v * 0.9473)
+    g = Gedung(M, {"pts": [uv(*p) for p in rect(-100, 100, -50, 50)], "y": 0, "h": 0})
+    for p in HALAMAN:
+        petak(g, *p)
+    for u in (-154.2, -115.8, -74.8, -35.2):
+        tangga_lereng(g, u - 1.1, u + 1.1, 3.6, 12.5)
+    for l in S["locations"]:
+        for b in l["blocks"]:
+            if b["style"] == "plaza" and l["id"] not in ("rektorat-reuleut", "auditorium"):
+                p = Gedung(M, b)
+                selimut(p, p.grown(p.poly, -0.15))  # tidak menindih cincin bata tugu
+
+
 # ---------- Bangunan lain ----------
 def besar(M, b):
     """Gedung kuliah baru di timur GKU D, masih dibangun di video 2025: rangka beton tiga lantai dengan atap putih (perkiraan)."""
@@ -1091,11 +1225,19 @@ def rumah_kaca(M, b):
     g.gable(-L, L, -W, W, 2.8, 2.6, 0.3, "t-kaca", "#f3faf6", "#e9f1ed", "#fafbfa")
 
 
-def parkir(M, b):
+def gudang(M, b):
+    """Bangunan layanan kecil beratap pelana seng gelap di parkir selatan; dindingnya perkiraan."""
+    g = Gedung(M, b)
+    g.floor(0.5)
+    badan(g, g.poly, b["h"], "#f0eee6", [(0.9, 2.5)], "teknik", 1.5, 3.0)
+    g.gable(-g.L / 2, g.L / 2, -g.W / 2, g.W / 2, b["h"], 1.3, 0.5, "t-seng", "#3d464f", "#f0eee6", "#5a636b")
+
+
+def parkir(M, b, atap="#7f3a52", tepi="#6b3146"):
     """Tempat parkir beratap seng marun, bertiang baja, seperti di halaman Fakultas Kedokteran."""
     g = Gedung(M, b)
     L, W = g.L / 2, g.W / 2
-    g.slab([(-L, -W, 2.35), (L, -W, 2.35), (L, W, 2.75), (-L, W, 2.75)], "t-seng", "#7f3a52", "#d9d5d0", "#6b3146", 0.1)
+    g.slab([(-L, -W, 2.35), (L, -W, 2.35), (L, W, 2.75), (-L, W, 2.75)], "t-seng", atap, "#d9d5d0", tepi, 0.1)
     k = max(1, round(g.L / 5))
     for i in range(k + 1):
         u = -L + 0.4 + (2 * L - 0.8) * i / k
@@ -1155,6 +1297,10 @@ def lain(M, b):
     luas = gedung.area([tuple(p) for p in b["pts"]])
     if b["style"] == "modern" and luas > 1000:
         rangka(M, b)
+    elif b["style"] == "gelap" and b["h"] < 3:  # atap parkir di barat rektorat
+        parkir(M, b, "#38414a", "#2f373f")
+    elif b["style"] == "gelap" and b["h"] < 5:
+        gudang(M, b)
     elif b["style"] == "gelap":  # balai beratap seng abu di utara aula; dindingnya perkiraan
         gedung.balai(M, b, 7.0, "#ece9df", "#b9b6aa", "#a9b0b6")
     else:

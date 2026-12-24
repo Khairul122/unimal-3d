@@ -14,7 +14,7 @@ from mathutils.geometry import tessellate_polygon
 SINK = 3.0  # dinding diteruskan ke bawah supaya tidak melayang di tanah miring
 TILE = {  # lebar dan tinggi satu ubin tekstur (m), sama dengan TILES di tekstur.py
     "plester": (4, 4), "seng": (3.2, 3.2), "genteng": (2.4, 2.4), "beton": (12, 12), "kisi": (2.4, 2.4),
-    "kayu": (2.4, 2.4), "bata": (2.4, 2.4), "kaca": (4.8, 4.8), "jaring": (0.6, 0.6),
+    "kayu": (2.4, 2.4), "bata": (2.4, 2.4), "kaca": (4.8, 4.8), "jaring": (0.6, 0.6), "kanstin": (1, 1), "lantai": (12, 12),
 }
 CELL = {"rumah": (0, 0.5), "teknik": (0.5, 0.5), "bilah": (0, 0), "pintu": (0.5, 0)}  # pojok kiri bawah di bukaan.png
 WHITE = "#f3f3ee"
@@ -135,8 +135,9 @@ def overlaps(M, gap=0.035, area_min=0.01):
             for a, b in zip(co, co[1:] + co[:1]):
                 out += a.cross(b)
             n = n if n.dot(out) > 0 else -n
-            tris.append((k, p, n, n.dot(p[0])))
-    for t, (_, p, n, d) in enumerate(tris):
+            box = [(min(q[i] for q in p) - 0.06, max(q[i] for q in p) + 0.06) for i in range(3)]
+            tris.append((k, p, n, n.dot(p[0]), box))
+    for t, (_, p, n, d, _) in enumerate(tris):
         for key in {tuple(round(c * 40 + s) for c in n) for s in (-0.25, 0.25)}:
             planes.setdefault(key, []).append((d, t))
     seen, found = set(), []
@@ -146,6 +147,8 @@ def overlaps(M, gap=0.035, area_min=0.01):
             for d1, b in group[i + 1 :]:
                 if d1 - d0 > gap + 0.02:
                     break
+                if any(p[0] > q[1] or q[0] > p[1] for p, q in zip(tris[a][4], tris[b][4])):  # berjauhan: petak halaman sebidang ribuan
+                    continue
                 ka, kb = tris[a][0], tris[b][0]
                 if ka == kb or (min(ka, kb), max(ka, kb)) in seen or tris[a][2].dot(tris[b][2]) < 0.999:
                     continue

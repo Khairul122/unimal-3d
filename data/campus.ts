@@ -50,6 +50,7 @@ export type Location = {
   prodi?: string[]; // ID dari `prodi`
   blocks?: Block[]; // tanpa blocks = titik (misalnya simpang masuk)
   view: Pose; // titik pandang kamera
+  y?: number; // tinggi teras (m) bila kontur SRTM tidak cocok dengan foto
   interior?: {
     model: string;
     bounds: Box; // batas ruangan, koordinat lokal interior
@@ -519,6 +520,7 @@ const reuleut: Draft[] = [
     // Halaman parkir belakang dari citra satelit; pulau rumput dan kanstinnya di `halaman` (scripts/gedung_reuleut.py).
     blocks: [block(osm(1454824722), 15, "gelap"), block([[-8605.7, -2974.1], [-8542.6, -2951.4], [-8548.7, -2933.4], [-8612.2, -2954.8]], 0, "plaza")],
     view: { x: -8531, z: -3064, yaw: 2.79 }, // dari utara, gerbang berkubah
+    y: 0.6,
   },
   {
     id: "rektorat-reuleut",
@@ -537,6 +539,7 @@ const reuleut: Draft[] = [
       ),
     ],
     view: { x: -8625.5, z: -3109, yaw: 2.78 }, // dari utara, menara tengah
+    y: 0.6, // halamannya menyambung rata ke auditorium dan parkir timur
   },
   {
     id: "masjid",
@@ -702,7 +705,7 @@ const tambahanReuleut: Block[] = [
 /** `y`: tinggi teras halaman bila kontur SRTM di sana meleset dari foto. */
 export type Area = OsmArea & { y?: number };
 const halamanReuleut: Area[] = [
-  { id: -1, kind: "parking", pts: [[-8509.4, -3018.8], [-8472.8, -3006.4], [-8471.6, -3010], [-8455.5, -3004.6], [-8477.3, -2940], [-8530, -2957.9]] }, // parkir timur auditorium
+  { id: -1, kind: "parking", y: 0.6, pts: [[-8509.4, -3018.8], [-8472.8, -3006.4], [-8471.6, -3010], [-8455.5, -3004.6], [-8477.3, -2940], [-8530, -2957.9]] }, // parkir timur auditorium
   // Kontur SRTM di sini 6 m; di foto udara lerengnya dari jalan hanya belasan anak tangga.
   { id: -2, kind: "parking", y: 3.6, pts: [[-8722.8, -2972.7], [-8556.4, -2916.4], [-8563.2, -2896.2], [-8729.6, -2952.5]] }, // parkir selatan
   { id: -3, kind: "grass", pts: rect(-9258, -3136.7, -9228.5, -3114.4) }, // taman Fakultas Kedokteran

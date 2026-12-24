@@ -88,6 +88,16 @@ def beton(w, h):
     return noise(35, 60, 2) * 0.01 - joint * 0.03, mix(np.array([1, 0.985, 0.955]), np.array([0.42, 0.42, 0.4]), np.clip(1 - v, 0, 1))
 
 
+def lantai(w, h):
+    """Halaman cor beton: pelat 4 m yang terangnya sedikit berbeda, celah muai, dan noda tanah tipis."""
+    x, y = grid(w, h)
+    pelat = np.random.default_rng(7).uniform(-0.015, 0.015, (3, 3))[(y / 4).astype(int) % 3, (x / 4).astype(int) % 3]
+    celah = np.clip((0.035 - np.minimum(near(x, 4), near(y, 4))) / 0.02, 0, 1)
+    noda = np.clip((noise(38, 4, 6) - 0.5) * 2.2, 0, 1)
+    v = np.clip(0.95 + pelat - 0.05 * noise(36, 60, 2) - 0.2 * celah, 0, 1)
+    return noise(37, 80, 2) * 0.006 - celah * 0.02, mix(grey(v), np.array([0.8, 0.73, 0.62]), 0.35 * noda)
+
+
 def kisi(w, h):
     """Panel kerawang putih: jeruji tegak, datar, dan diagonal membentuk bintang."""
     x, y = grid(w, h)
@@ -191,6 +201,7 @@ TILES = {  # nama: (relief, lebar m, tinggi m, piksel); ukuran meter sama dengan
     "seng": (seng, 3.2, 3.2, 512),
     "genteng": (genteng, 2.4, 2.4, 512),
     "beton": (beton, 12, 12, 512),
+    "lantai": (lantai, 12, 12, 1024),
     "kisi": (kisi, 2.4, 2.4, 512),
     "kayu": (kayu, 2.4, 2.4, 512),
     "bata": (bata, 2.4, 2.4, 512),
@@ -205,9 +216,20 @@ def jaring(px=256, n=8):
     """Kawat harmonika berlapis jaring tipis: putih, bentuknya di kanal alfa. Tidak perlu dirender."""
     x, y = np.meshgrid(np.arange(px) / px, np.arange(px) / px)
     wire = np.minimum(near((x + y) * n, 1), near((x - y) * n, 1))
-    im = bpy.data.images.new("jaring", px, px, alpha=True)
-    im.pixels.foreach_set(np.dstack([np.ones((px, px, 3)), 0.16 + 0.7 * np.clip((0.1 - wire) / 0.06, 0, 1)]).astype(np.float32).ravel())
-    im.filepath_raw, im.file_format = f"{OUT}/jaring.png", "PNG"
+    simpan("jaring", np.dstack([np.ones((px, px, 3)), 0.16 + 0.7 * np.clip((0.1 - wire) / 0.06, 0, 1)]))
+
+
+def kanstin(px=64):
+    """Kanstin parkir bercat kuning dan hitam bergantian tiap setengah meter. Tidak perlu dirender."""
+    kuning, hitam = ([int(h[i : i + 2], 16) / 255 for i in (1, 3, 5)] for h in ("#e2c04a", "#35342f"))
+    warna = np.where(np.arange(px)[:, None] < px / 2, kuning, hitam)
+    simpan("kanstin", np.dstack([np.broadcast_to(warna, (px, px, 3)), np.ones((px, px))]))
+
+
+def simpan(name, rgba):
+    im = bpy.data.images.new(name, rgba.shape[1], rgba.shape[0], alpha=True)
+    im.pixels.foreach_set(rgba.astype(np.float32).ravel())
+    im.filepath_raw, im.file_format = f"{OUT}/{name}.png", "PNG"
     im.save()
 
 
@@ -272,5 +294,5 @@ def render(name):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for name in sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [*TILES, "jaring"]:
-        jaring() if name == "jaring" else render(name)
+    for name in sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [*TILES, "jaring", "kanstin"]:
+        {"jaring": jaring, "kanstin": kanstin}.get(name, lambda: render(name))()

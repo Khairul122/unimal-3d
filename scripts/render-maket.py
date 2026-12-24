@@ -37,7 +37,7 @@ def height(x, z):
     return at(i + 1, j + 1) + (at(i, j + 1) - at(i + 1, j + 1)) * (1 - u) + (at(i + 1, j) - at(i + 1, j + 1)) * (1 - v)
 
 
-gedung_reuleut.tanah = height
+gedung_reuleut.tanah, gedung_reuleut.kisi = height, (G["x0"], G["z0"], G["cell"])
 
 
 # ---------- Bahan ----------
@@ -139,7 +139,7 @@ def leaf_material():
     return m
 
 
-ROUGH = {"plester": 0.85, "seng": 0.45, "genteng": 0.6, "beton": 0.95, "kisi": 0.7, "kayu": 0.7, "bata": 0.9, "kaca": 0.08, "bukaan": 0.25, "jaring": 0.8}
+ROUGH = {"plester": 0.85, "seng": 0.45, "genteng": 0.6, "beton": 0.95, "kisi": 0.7, "kayu": 0.7, "bata": 0.9, "kaca": 0.08, "bukaan": 0.25, "jaring": 0.8, "kanstin": 0.85, "lantai": 0.95}
 
 
 def ground_material():
@@ -215,6 +215,8 @@ def buildings(M, inside=lambda x, z: True):
     for b in S["scenery"]:
         if whole_in([b]):
             kampus.lain(M, b)
+    if VARIAN:
+        kampus.halaman(M, S)
 
 
 def person(M, x, z, y, a):
@@ -659,6 +661,10 @@ def export(path):
     for b in S["scenery"]:
         kampus.lain(M, b)
     M.build("lain", c, mats)
+    if VARIAN:
+        M = Mesh()
+        kampus.halaman(M, S)
+        M.build("halaman", c, mats)
     # Bawaan Blender membulatkan posisi ke 12 bit: gedung 400 m dari titik nol bergeser sampai 14 cm dan lisnya berkedip.
     from io_scene_gltf2.io.exp import meshopt
     meshopt.EXP_FILTER_BITS = 20

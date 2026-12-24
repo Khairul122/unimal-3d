@@ -70,12 +70,15 @@ for r in S["roads"]:
 for r in S["roads"]:
     if r["width"] >= 6:
         dashes(r)
+# Di Reuleut halaman beton bagian dari model (`halaman` di gedung_reuleut.py); pulau rumputnya harus tetap rumput.
+if VARIAN:
+    del COLORS["parking"], COLORS["plaza"]
 for a in S["areas"]:
-    if a["kind"] != "grass":
+    if a["kind"] in COLORS and a["kind"] != "grass":
         poly(a["pts"], COLORS[a["kind"]])
 for l in S["locations"]:
     for b in l["blocks"]:
-        if b["h"] == 0:
+        if b["style"] in COLORS:
             poly(b["pts"], COLORS[b["style"]])
 img = img.filter(ImageFilter.GaussianBlur(0.7))  # tepi yang digambar tanpa anti-alias dihaluskan sekali
 img.save(f"{ROOT}/assets/tanah{VARIAN}.png")

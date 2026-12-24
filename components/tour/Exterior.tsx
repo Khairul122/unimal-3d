@@ -177,7 +177,8 @@ function useModel(site: CampusId) {
     loadModel(site).then(
       (m) => {
         if (!mounted) return;
-        for (const [material, map] of [[terrainMaterial, m.grass], [roadMaterial, m.asphalt]] as const) {
+        const { parking, pitch, plaza } = surfaceMaterial;
+        for (const [material, map] of [[terrainMaterial, m.grass], [pitch, m.grass], [roadMaterial, m.asphalt], [parking, m.asphalt], [plaza, m.concrete]] as const) {
           material.map = map;
           material.needsUpdate = true;
         }
@@ -207,6 +208,7 @@ export default function Exterior({ site, onPick }: { site: Site; onPick?: (id: s
   const [hover, setHover] = useState<string | null>(null);
   useCursor(hover !== null);
   const model = useModel(site.id);
+  const paved = model?.parts.halaman; // halaman beton berkanstin dan pulau rumputnya, di kampus yang modelnya punya
   const mesh = meshesOf(site);
   const target = (id: string) => ({
     onClick: (e: ThreeEvent<MouseEvent>) => {
@@ -227,8 +229,9 @@ export default function Exterior({ site, onPick }: { site: Site; onPick?: (id: s
       <mesh geometry={mesh.terrain} material={terrainMaterial} receiveShadow onClick={ground} />
 
       {mesh.areas.map((a, i) => (
-        <mesh key={i} geometry={a.geometry} material={surfaceMaterial[a.kind]} receiveShadow onClick={ground} />
+        <mesh key={i} visible={!(paved && a.kind === "parking")} geometry={a.geometry} material={surfaceMaterial[a.kind]} receiveShadow onClick={ground} />
       ))}
+      {paved && <Model parts={paved} />}
       <mesh geometry={mesh.kerb} material={kerbMaterial} receiveShadow onClick={ground} />
       <mesh geometry={mesh.road} material={roadMaterial} receiveShadow onClick={ground} />
       <mesh geometry={mesh.dash} material={dashMaterial} receiveShadow onClick={ground} />
@@ -244,8 +247,8 @@ export default function Exterior({ site, onPick }: { site: Site; onPick?: (id: s
       {mesh.locations.map((l) => (
         <group key={l.id}>
           {l.areas.map((a, i) => (
-            // Lapangan digantikan modelnya (lantai bercat, garis, dan rumput tanah), tetapi tetap menangkap klik.
-            <mesh key={i} visible={!(model && a.style === "lapangan")} geometry={a.geometry} material={surfaceMaterial[a.style]} receiveShadow {...(onPick ? target(l.id) : { onClick: walkTo })} />
+            // Lapangan dan halaman digantikan modelnya, tetapi tetap menangkap klik.
+            <mesh key={i} visible={!(a.style === "lapangan" ? model : paved)} geometry={a.geometry} material={surfaceMaterial[a.style]} receiveShadow {...(onPick ? target(l.id) : { onClick: walkTo })} />
           ))}
           {l.buildings.length > 0 && (
             <group name={`loc:${l.id}`} {...target(l.id)}>
