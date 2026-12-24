@@ -2,6 +2,7 @@
   "name": "unimal-3d",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "next dev -p 3100",
