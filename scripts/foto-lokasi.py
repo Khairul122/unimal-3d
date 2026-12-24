@@ -8,8 +8,8 @@ W, H, OUT_H = 1536, 1100, 639
 TOP = H // 2 - round(OUT_H * 0.62)  # cakrawala di 62% tinggi gambar: gedung lebih besar daripada rumput di depannya
 out, base, ids = sys.argv[1], sys.argv[2], sys.argv[3:]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-scene = json.load(open(f"{root}/assets/scene.json", encoding="utf8"))
-known = [l["id"] for l in scene["locations"] if l["id"] not in ("sport-center", "lapangan-voli")]  # dua ini dari render-maket.py -- lapangan
+scenes = [json.load(open(f"{root}/assets/scene{s}.json", encoding="utf8")) for s in ("", "-reuleut")]
+known = [l["id"] for s in scenes for l in s["locations"] if l["id"] not in ("sport-center", "lapangan-voli", "lapangan-reuleut")]  # tiga ini dari render-maket.py -- lapangan
 assert set(ids) <= set(known), f"id tidak dikenal: {set(ids) - set(known)}"
 
 with sync_playwright() as p:

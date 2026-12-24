@@ -302,7 +302,7 @@ Pengukuran butuh analytics dengan custom event (`tour_start`, `tour_route_comple
 
 ## 10. Pertanyaan terbuka
 
-1. ~~**Kampus mana yang dimodelkan?**~~ Diputuskan: Kampus Bukit Indah (FT, FEB, FH, FISIP). Reuleut menyusul jika diperlukan.
+1. ~~**Kampus mana yang dimodelkan?**~~ Diputuskan: Kampus Bukit Indah (FT, FEB, FH, FISIP), lalu Kampus Reuleut (Rektorat, FK, FKIP, Pertanian).
 2. **Denah asli:** sementara dari OpenStreetMap, label Google Maps, dan citra satelit. Apakah ada site plan resmi (PDF/CAD) dan data kontur untuk memperbaiki tinggi gedung dan bukit?
 3. **Daftar lokasi MVP:** gedung mana saja yang wajib ada? Usulan awal: gerbang utama, rektorat, perpustakaan, masjid, auditorium, gedung fakultas, laboratorium komputer, kantin, lapangan olahraga, layanan akademik/PMB.
 4. **Data resmi:** siapa yang menyediakan deskripsi gedung, jam layanan, dan daftar prodi yang sudah diverifikasi? Jam layanan dan prodi di repo harus dicek ulang dengan situs resmi unimal.ac.id sebelum rilis.

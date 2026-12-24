@@ -26,7 +26,8 @@
 
 # bahan antara Blender (dibuat ulang oleh scripts/export-scene.ts, paint-ground.py, dan tekstur.py)
 /assets/scene.json
-/assets/tanah.png
+/assets/tanah*.png
+__pycache__/
 /assets/tekstur/
 
 # debug

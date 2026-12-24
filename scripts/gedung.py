@@ -194,9 +194,12 @@ def clip(p, q):
 class Gedung:
     """Alat gambar satu gedung dalam koordinat (u, v, h)."""
 
-    def __init__(self, M, b):
+    def __init__(self, M, b, turn=0):
+        """`turn`: putar sumbu per 90 derajat; 1 membuat sisi +u menjadi +v, 2 sisi -v, 3 sisi -u."""
         self.M, self.pts, self.y, self.h = M, [tuple(p) for p in b["pts"]], b["y"], b["h"]
         self.cx, self.cz, self.ux, self.uz, self.L, self.W = frame(self.pts)
+        for _ in range(turn):
+            self.ux, self.uz, self.L, self.W = self.uz, -self.ux, self.W, self.L
         self.poly = [self.local(p) for p in self.pts]
 
     def local(self, p):
@@ -402,14 +405,17 @@ class Gedung:
             m = ((pts[i][0] + pts[j][0]) / 2 - c[0], (pts[i][1] + pts[j][1]) / 2 - c[1], 0)
             self.quad([low[i], low[j], pts[j], pts[i]], "t-plester", edge, m)
 
-    def gable(self, u0, u1, v0, v1, h, rise, over, mat="t-seng", color="#8a4248", wall=WHITE, edge=WHITE):
-        """Atap pelana, bubungan sepanjang u; segitiga ujungnya dinding."""
+    def gable(self, u0, u1, v0, v1, h, rise, over, mat="t-seng", color="#8a4248", wall=WHITE, edge=WHITE, axis="u"):
+        """Atap pelana, bubungan sepanjang `axis`; segitiga ujungnya dinding."""
+        P = lambda u, v, k: (u, v, k) if axis == "u" else (v, u, k)
+        if axis == "v":
+            u0, u1, v0, v1 = v0, v1, u0, u1
         m, r = (v0 + v1) / 2, rise * (1 + 2 * over / (v1 - v0))
         lo = h - rise * 2 * over / (v1 - v0)
         for s, v in ((-1, v0 - over), (1, v1 + over)):
-            self.slab([(u0 - over, v, lo), (u1 + over, v, lo), (u1 + over, m, lo + r), (u0 - over, m, lo + r)], mat, color, edge=edge)
+            self.slab([P(u0 - over, v, lo), P(u1 + over, v, lo), P(u1 + over, m, lo + r), P(u0 - over, m, lo + r)], mat, color, edge=edge)
         for s, u in ((-1, u0), (1, u1)):
-            self.quad([(u, v0, h - 0.1), (u, v1, h - 0.1), (u, m, h + rise - 0.25)], "t-plester", wall, (s, 0, 0))
+            self.quad([P(u, v0, h - 0.1), P(u, v1, h - 0.1), P(u, m, h + rise - 0.25)], "t-plester", wall, P(s, 0, 0))
 
     def hip(self, pts, h, rise, over, mat="t-genteng", color="#9c4b3f", edge=WHITE):
         """Atap perisai untuk denah apa pun: tepi denah dipipihkan ke garis bubungan di sumbu panjangnya."""
@@ -572,9 +578,9 @@ def jurusan(M, b, entry, column, wall=WHITE, roof="#7f3f44", top="#e9edf0", name
 
 
 # ---------- Gedung baru ----------
-def gku(M, b):
-    """Gedung Kuliah Umum C: atap lengkung abu kebiruan, menara kerawang di sudut, kanopi putih di muka (+v)."""
-    g = Gedung(M, b)
+def gku(M, b, turn=0, tanda="C", roof="#a9b6c4"):
+    """Gedung Kuliah Umum C dan D: atap lengkung, menara kerawang di sudut, kanopi putih di muka (+v)."""
+    g = Gedung(M, b, turn)
     L, W = g.L / 2, g.W / 2
     g.floor(2.6)
     body = rect(-L + 4.5, L - 4.5, -W + 0.8, W - 0.8)
@@ -607,13 +613,19 @@ def gku(M, b):
     # Menara tengah berkerawang di muka.
     g.box(-4, 4, W - 1, W + 0.9, 3.2, 12.4)
     g.wall((-3.6, W + 0.9), (3.6, W + 0.9), 3.6, 12.0, "t-kisi", "#ffffff", (0, 1), 0.06)
-    g.wall((-2.2, W + 0.9), (2.2, W + 0.9), 7.6, 10.4, "t-plester", "#f7f8f8", (0, 1), 0.12)
-    g.letters("GKU C", 0, W + 1.0, 8.5, 1.3, (0, 1), "#2f7fa8")
+    if tanda == "C":
+        g.wall((-2.2, W + 0.9), (2.2, W + 0.9), 7.6, 10.4, "t-plester", "#f7f8f8", (0, 1), 0.12)
+        g.letters("GKU C", 0, W + 1.0, 8.5, 1.3, (0, 1), "#2f7fa8")
+    else:  # di Reuleut: lambang, GKU, lalu hurufnya sendiri di baris bawah
+        g.wall((-1.9, W + 0.9), (1.9, W + 0.9), 6.3, 11.6, "t-plester", "#f7f8f8", (0, 1), 0.12)
+        g.emblem(0, W + 1.0, 10.6, 1.5, (0, 1))
+        g.letters("GKU", 0, W + 1.0, 8.6, 1.05, (0, 1), "#3a3d40")
+        g.letters(tanda, 0, W + 1.0, 6.7, 1.6, (0, 1), "#3a3d40")
     for u0, u1, d, h in ((-L + 5.5, -4.6, 5.0, 4.3), (4.6, L - 5.5, 5.0, 4.3), (-4.4, 4.4, 7.6, 4.9)):
         g.slab([(u0, W - 0.6, h + 0.5), (u1, W - 0.6, h + 0.5), (u1, W + d, h - 1.0), (u0, W + d, h - 1.0)], "t-seng", "#f1f4f5", "#dfe5e8", "#ffffff", 0.35)
         for u in (u0 + 0.6, u1 - 0.6):
             g.column(u, W + d - 1.0, 0.2, -SINK, h - 1.1, "#dfe3e5", seg=8)
-    g.barrel(-L + 3.4, L - 3.4, -W + 0.8, W - 0.8, 11.6, 2.3, "u", (1.2, 1.9), "#a9b6c4", "#eceff0")
+    g.barrel(-L + 3.4, L - 3.4, -W + 0.8, W - 0.8, 11.6, 2.3, "u", (1.2, 1.9), roof, "#eceff0")
 
 
 def pustaka_utara(M, b):
@@ -774,26 +786,27 @@ def fisip(M, b):
 PATCH = ["#8fa83a", "#a9b94a", "#6f8f2e", "#c3b45a", "#b6c463", "#7d9c34", "#cdbd74"]  # kotak hijau FEB
 
 
-def patch(g, a, b, out, h0, h1, s=1.9, gap=0.1):
+def patch(g, a, b, out, h0, h1, s=1.9, gap=0.1, colors=PATCH):
     """Pelapis kotak-kotak hijau dan kuning zaitun khas FEB."""
     n = math.hypot(b[0] - a[0], b[1] - a[1])
     c, r = max(1, round(n / s)), max(1, round((h1 - h0) / s))
     for i in range(c):
         for j in range(r):
             p = lambda t: (a[0] + (b[0] - a[0]) * t / c, a[1] + (b[1] - a[1]) * t / c)
-            color = PATCH[(i * 5 + j * 3 + (i * j) % 4) % len(PATCH)]
+            color = colors[(i * 5 + j * 3 + (i * j) % 4) % len(colors)]
             g.wall(p(i), p(i + 1), h0 + (h1 - h0) * j / r, h0 + (h1 - h0) * (j + 1) / r, "t-plester", color, out, gap)
 
 
-def feb(M, b):
-    """FEB: kotak-kotak hijau, dinding kaca, dan atap lengkung di ujung timur (+u); muka menghadap utara (-v)."""
-    g = Gedung(M, b)
-    L, W, cream = g.L / 2, g.W / 2, "#e6d59a"
+def feb(M, b, turn=0, nama="EKONOMI", colors=PATCH, cream="#e6d59a", gold="#e58a1e", sayap=None, tandon="#c8402f"):
+    """FEB dan Fakultas Pertanian: kotak-kotak berwarna, dinding kaca, dan atap lengkung di ujung timur (+u); muka utara (-v).
+    `sayap`: warna sayap barat bila berbeda dari `cream`."""
+    g = Gedung(M, b, turn)
+    L, W = g.L / 2, g.W / 2
     g.floor(2.4)
     east, west = rect(5, L, -W, W), rect(-L, 5, -W + 0.8, W)
     g.base(east, 8.4, cream)  # sampai kaki atap lengkung; sisanya dinding ujung dari barrel()
     g.base(west, 7.6, cream)
-    g.flat_roof(west, 7.6, 0.7, edge=cream)
+    g.flat_roof(west, 7.6, 0.7, edge=sayap or cream)
     g.box(-6, 4.9, -W + 6, W - 3, 7.6, 10.6, top="t-beton", top_color="#dad6cb")
     g.ring(rect(-6, 4.9, -W + 6, W - 3), 0.3, 10.5, 11.2)
     # Muka utara.
@@ -801,12 +814,12 @@ def feb(M, b):
     g.quad([(14.5, -W - 0.5, 0.6), (24.2, -W - 0.5, 0.6), *[(u, -W - 0.5, roof(u)) for u in (24.2, 23, 21.5, 20, 14.5)]], "t-kaca", "#ffffff", (0, -1, 0))
     for u in (14.5, 24.2):
         g.quad([(u, -W, 0.6), (u, -W - 0.5, 0.6), (u, -W - 0.5, roof(u)), (u, -W, roof(u))], "t-plester", WHITE, (1 if u > 20 else -1, 0, 0))
-    patch(g, (5, -W), (14.4, -W), (0, -1), 0.5, 10.4)
-    patch(g, (24.3, -W), (L, -W), (0, -1), 0.5, 8.4)
-    g.emblem(9.7, -W - 0.1, 8.3, 2.5, (0, -1), gold="#e58a1e")
+    patch(g, (5, -W), (14.4, -W), (0, -1), 0.5, 10.4, colors=colors)
+    patch(g, (24.3, -W), (L, -W), (0, -1), 0.5, 8.4, colors=colors)
+    g.emblem(9.7, -W - 0.1, 8.3, 2.5, (0, -1), gold=gold)
     g.letters("FAKULTAS", 9.7, -W - 0.1, 6.15, 0.75, (0, -1), "#3a2f1e", 0.02)
-    g.letters("EKONOMI", 9.7, -W - 0.1, 5.2, 1.0, (0, -1), "#3a2f1e", 0.03)
-    patch(g, (-8, -W + 0.8), (0.5, -W + 0.8), (0, -1), 3.8, 7.6)
+    g.letters(nama, 9.7, -W - 0.1, 5.2, 1.0 if len(nama) < 8 else 0.86, (0, -1), "#3a2f1e", 0.03)
+    patch(g, (-8, -W + 0.8), (0.5, -W + 0.8), (0, -1), 3.8, 7.6, colors=colors)
     g.wall((-24.5, -W + 0.8), (-10, -W + 0.8), 1.2, 6.0, "t-kaca", "#f2f6f2", (0, -1), 0.12)
     g.slab([(-7.5, -W + 0.8, 3.9), (0.5, -W + 0.8, 3.9), (0.5, -W - 3.4, 3.6), (-7.5, -W - 3.4, 3.6)], "t-seng", "#e8e4cf", edge=WHITE)
     for u in (-7, 0):
@@ -815,15 +828,19 @@ def feb(M, b):
     for k in range(4):
         g.box(-7.5, 0.5, -W - 0.4 - k * 0.45, -W + 0.8, -SINK, 0.6 - k * 0.14, color="#dedbd0")
     # Sisi timur, barat, selatan.
-    patch(g, (L, -W), (L, -W + 5.7), (1, 0), 0.5, 8.4)
+    patch(g, (L, -W), (L, -W + 5.7), (1, 0), 0.5, 8.4, colors=colors)
     g.windows((L, -W + 6), (L, W), (1, 0), [(1.1, 2.9), (4.8, 6.6)], "teknik", 2.4, 3.2)
-    patch(g, (-L, W - 5), (-L, W), (-1, 0), 0.5, 7.6)
+    if sayap:
+        g.wall((-L, -W + 0.8), (-9, -W + 0.8), 0.5, 7.3, "t-plester", sayap, (0, -1), 0.07)
+        g.wall((-L, -W + 0.8), (-L, W), 0.5, 7.3, "t-plester", sayap, (-1, 0), 0.07)
+    else:
+        patch(g, (-L, W - 5), (-L, W), (-1, 0), 0.5, 7.6, colors=colors)
     g.windows((-L, -W + 0.8), (-L, W - 5), (-1, 0), [(1.1, 2.9), (4.6, 6.4)], "teknik", 2.4, 3.2)
     g.windows((-L, W), (5, W), (0, 1), [(1.1, 2.9), (4.6, 6.4)], "teknik", 2.4, 3.4)
     g.windows((5, W), (L, W), (0, 1), [(1.1, 2.9), (4.6, 6.4), (8.0, 9.6)], "teknik", 2.4, 3.4)
     g.barrel(5, L, -W, W, 8.6, 3.4, "v", (0.7, 1.6), "#f5f8fa", cream, a0=0.42, a1=0.98)
     for u, v in ((-3, 2), (-0.8, 2), (-22, 8)):
-        g.tank(u, v, 10.6 if u > -10 else 7.6)
+        g.tank(u, v, 10.6 if u > -10 else 7.6, tandon)
 
 
 def teknik_baru(M, blocks):

@@ -468,13 +468,23 @@ const reuleut: Draft[] = [
     view: { x: -8468.5, z: -3303, yaw: 2.97 },
   },
   {
+    id: "taman-kita",
+    name: "Taman Unimal Rumah Kita",
+    aliases: ["unimal rumah kita", "rumah kita", "taman", "tempat foto"],
+    category: "fasilitas",
+    description: "Papan kayu bertuliskan Unimal Rumah Kita di antara batu putih berujung runcing, dengan bedeng bunga di depannya. Letaknya di sudut barat laut bundaran.",
+    // Belum ada di OSM; dari citra satelit, digeser 4 m ke luar supaya tidak menimpa jalan lingkar.
+    blocks: [block(slab(-8488, -3304.6, 10.4, 1.2, -33.5), 2.8, "modern"), block(circle(-8485.4, -3296.8, 3.4), 0, "plaza")],
+    view: { x: -8478.9, z: -3296.3, yaw: 0.81 },
+  },
+  {
     id: "aula-sultan",
     name: "Aula Sultan dan Perpustakaan",
     aliases: ["aula", "aula sultan", "perpustakaan", "perpus", "pustaka", "kepegawaian"],
     category: "fasilitas",
     description: "Aula beratap limas merah dengan menara kecil di keempat sudutnya, di timur bundaran. Perpustakaan Kampus Reuleut ada di gedung yang sama.",
     blocks: [block(osm(319142592), 10, "merah")],
-    view: { x: -8357.5, z: -3334, yaw: 2.99 }, // dari utara, serambi berlengkung runcing
+    view: { x: -8414, z: -3288, yaw: -1.63 }, // dari barat, serambi perpustakaan
   },
   {
     id: "kantor-pusat",
@@ -482,8 +492,8 @@ const reuleut: Draft[] = [
     aliases: ["biro akademik", "bagian umum", "kantor bagian umum", "rektorat lama", "administrasi"],
     category: "layanan",
     description:
-      "Kompleks kantor dua lantai beratap genteng dengan muka atap runcing berukir, tempat Biro Akademik dan Bagian Umum. Rektorat dulu juga berkantor di sini.",
-    blocks: [block(osm(428354021), 8, "merah")],
+      "Kompleks kantor satu lantai berdinding kuning dan beratap genteng cokelat merah di selatan bundaran, tempat Biro Akademik dan Bagian Umum. Serambi kendaraannya di sisi timur, berpilar oker.",
+    blocks: [block(osm(428354021), 7, "merah")],
     view: { x: -8434, z: -3157, yaw: 1.57 }, // dari timur, serambi muka
   },
   {
@@ -605,7 +615,7 @@ const reuleut: Draft[] = [
     name: "Gedung B Fakultas Pertanian",
     aliases: ["pertanian b", "gedung b"],
     category: "akademik",
-    description: "Gedung kuliah tiga lantai di barat Kantor Pusat Administrasi, sebentuk dengan Gedung A.",
+    description: "Gedung kuliah tiga lantai berdinding krem di barat Kantor Pusat Administrasi, dengan deret jendela berlengkung bulat di lantai dua.",
     blocks: [block(osm(319142578), 11, "lama")],
     view: { x: -8562, z: -3258, yaw: 3.14 },
   },
@@ -614,9 +624,9 @@ const reuleut: Draft[] = [
     name: "Gedung Psikologi",
     aliases: ["psikologi", "fk prodi psikologi"],
     category: "akademik",
-    description: "Gedung Program Studi Psikologi, Fakultas Kedokteran, di sisi selatan Jl. Cot Teungku Nie.",
+    description: "Gedung dua lantai Program Studi Psikologi, Fakultas Kedokteran, di sisi selatan Jl. Cot Teungku Nie. Dindingnya hijau dan kuning, dengan serambi berkolom tinggi di kedua ujungnya.",
     prodi: ["psikologi"],
-    blocks: [block(osm(319142567), 11, "lama")],
+    blocks: [block(osm(319142567), 8, "modern")],
     view: { x: -8634, z: -3258, yaw: 3.14 },
   },
   {
@@ -624,7 +634,7 @@ const reuleut: Draft[] = [
     name: "Gedung Baru Psikologi",
     aliases: ["psikologi baru", "prodi psikologi"],
     category: "akademik",
-    description: "Gedung panjang beratap merah milik Program Studi Psikologi, di timur auditorium.",
+    description: "Dua bangunan satu lantai berdinding kuning dan beratap marun milik Program Studi Psikologi, di timur auditorium.",
     prodi: ["psikologi"],
     blocks: [block(osm(1454824723), 5, "merah")],
     view: { x: -8367.4, z: -3014, yaw: 2.89 },
@@ -646,6 +656,15 @@ const reuleut: Draft[] = [
     blocks: [block(slab(-8233, -3343, 61, 21, 8), 14, "merah")], // belum ada di OSM, dari citra satelit
     view: { x: -8230, z: -3292, yaw: 0.03 },
   },
+  {
+    id: "lapangan-reuleut",
+    name: "Lapangan Voli Asrama",
+    aliases: ["lapangan", "voli", "olahraga"],
+    category: "olahraga",
+    description: "Lapangan terbuka berpermukaan hijau dengan tepi merah di sisi barat asrama mahasiswa.",
+    blocks: [block(slab(-8303, -3366, 0.3, 10, 97), 2.4, "modern"), block(slab(-8303, -3366, 26, 14, 97), 0, "lapangan")], // net dan lapangan, dari citra satelit
+    view: { x: -8297, z: -3344, yaw: 0.27 },
+  },
 ];
 
 // Bangunan dan halaman Reuleut yang belum ada di OSM dan tidak bernama, dari citra satelit.
@@ -663,8 +682,7 @@ const tambahanReuleut: Block[] = [
 const halamanReuleut: OsmArea[] = [
   { id: -1, kind: "parking", pts: [[-8507, -3016.4], [-8455.3, -3004.4], [-8473.2, -2943.4], [-8524.6, -2961.2]] }, // parkir timur auditorium
   { id: -2, kind: "parking", pts: [[-8696.2, -2970.9], [-8552.3, -2923.8], [-8559.5, -2898.6], [-8703, -2947]] }, // parkir selatan
-  { id: -3, kind: "pitch", pts: slab(-8303, -3366, 26, 14, 97) }, // lapangan di barat asrama
-  { id: -4, kind: "grass", pts: rect(-9258, -3136.7, -9228.5, -3114.4) }, // taman Fakultas Kedokteran
+  { id: -3, kind: "grass", pts: rect(-9258, -3136.7, -9228.5, -3114.4) }, // taman Fakultas Kedokteran
 ];
 
 export type Site = {
@@ -683,13 +701,13 @@ export type Site = {
 };
 
 type Plan = Omit<Site, "locations" | "scenery" | "sceneryAreas" | "roads" | "solids">;
-function site(plan: Plan, drafts: Draft[], buildings: OsmBuilding[], areas: OsmArea[], more: Block[] = [], lama: number[] = []): Site {
+function site(plan: Plan, drafts: Draft[], buildings: OsmBuilding[], areas: OsmArea[], more: Block[] = [], looks: Record<number, [number, Style]> = {}): Site {
   const locations = drafts.map((l): Location => ({ ...l, campus: plan.id, view: l.view ?? viewOf(l.blocks ?? []) }));
   const claimed = new Set(locations.flatMap((l) => l.blocks?.map((b) => b.pts) ?? []));
   const scenery = buildings
     .filter((b) => !claimed.has(b.pts))
     .map((b) => {
-      if (lama.includes(b.id)) return block(b.pts, 11, "lama");
+      if (looks[b.id]) return block(b.pts, ...looks[b.id]);
       const [w, d] = [0, 1].map((k) => Math.max(...b.pts.map((p) => p[k])) - Math.min(...b.pts.map((p) => p[k])));
       return w * d > 900 ? block(b.pts, 7, "merah") : block(b.pts, (b.levels ?? 1) * 3.5, "exxon");
     })
@@ -746,7 +764,7 @@ export const sites: Record<CampusId, Site> = {
     osmBuildingsReuleut,
     halamanReuleut,
     tambahanReuleut,
-    [319142569],
+    { 319142569: [11, "lama"], 1454824730: [11.6, "modern"], 1454824731: [7, "gelap"] }, // gedung kuliah lama; rangka beton yang belum selesai; balai beratap seng abu di utara aula
   ),
 };
 export const siteAt = (x: number) => sites[campusAt(x)];

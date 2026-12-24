@@ -103,23 +103,25 @@ unimal-3d/
 │     ├─ Search.tsx
 │     └─ store.ts           # zustand
 ├─ data/
-│  ├─ campus.ts             # lokasi, rute tur, prodi
+│  ├─ campus.ts             # dua kampus (`sites`): lokasi, bangunan lain, rute tur; daftar prodi
+│  ├─ kampus.ts             # id, batas wilayah, dan kampus yang memuat sebuah titik
 │  ├─ campus.test.ts        # cek integritas data
 │  ├─ prodi.ts              # uraian, akreditasi, nomor SK, daya tampung tiap prodi; situs fakultas
 │  ├─ berita.ts             # berita, pengumuman, dan kutipan dari UnimalNews, diperbarui manual
 │  ├─ kedatangan.ts         # garis pantai dan rute mobil ke dua kampus (OSRM)
 │  ├─ halaman.test.ts       # cek data ketiga halaman itu
-│  ├─ osm.ts                # DIHASILKAN: gedung, jalan, area dari OpenStreetMap
+│  ├─ osm.ts, osm-reuleut.ts              # DIHASILKAN: gedung, jalan, area dari OpenStreetMap
 │  ├─ pin.json              # DIHASILKAN: posisi pin gedung di video hero dan maket kampus
-│  └─ elevation.ts          # DIHASILKAN: grid ketinggian SRTM 30 m
+│  └─ elevation.ts, elevation-reuleut.ts  # DIHASILKAN: grid ketinggian SRTM 30 m
 ├─ scripts/
 │  ├─ import-osm.py         # Overpass API → data/osm.ts
 │  ├─ import-elevation.py   # OpenTopoData (SRTM 30 m) → data/elevation.ts
-│  ├─ export-scene.ts       # data kampus → assets/scene.json
-│  ├─ paint-ground.py       # assets/scene.json → assets/tanah.png (cat rumput, jalan, lapangan)
+│  ├─ export-scene.ts       # data satu kampus → assets/scene.json atau scene-reuleut.json
+│  ├─ paint-ground.py       # scene → assets/tanah.png atau tanah-reuleut.png (cat rumput, jalan, lapangan)
 │  ├─ tekstur.py            # Blender: 11 tekstur berulang → assets/tekstur/*.png
 │  ├─ lambang.py            # public/images/lambang-unimal.png → assets/lambang.json (garis luar lambang)
-│  ├─ gedung.py             # bentuk tiap gedung; dipakai render-maket.py
+│  ├─ gedung.py             # alat gambar dan bentuk tiap gedung Bukit Indah; dipakai render-maket.py
+│  ├─ gedung_reuleut.py     # bentuk tiap gedung Reuleut, memakai alat dari gedung.py
 │  ├─ render-maket.py       # Blender: model web, cek bidang bertumpuk, maket, frame video hero
 │  └─ foto-lokasi.py        # memotret tiap lokasi di /tour untuk kartu tempat di /peta
 ├─ lib/
@@ -150,8 +152,8 @@ Sistem koordinat: **1 unit = 1 meter**, titik `(0, 0)` = pusat poligon Kampus Bu
 `scripts/import-osm.py` mengambil semua `building`, `highway`, `leisure`, `landuse=grass`, dan `amenity=parking` di sekitar kampus lewat Overpass API, memproyeksikan lat/lon ke meter (equirectangular dari titik asal di atas), membuang yang di luar area tur, lalu menulis `data/osm.ts`:
 
 ```bash
-python scripts/import-osm.py              # unduh ulang dari Overpass
-python scripts/import-osm.py dump.json    # pakai hasil Overpass yang sudah diunduh
+python scripts/import-osm.py bukit-indah              # atau reuleut; unduh ulang dari Overpass
+python scripts/import-osm.py bukit-indah dump.json    # pakai hasil Overpass yang sudah diunduh
 ```
 
 Nama gedung tidak ada di OSM; nama diambil dari label Google Maps dan dicocokkan ke ID way OSM di `data/campus.ts`. Gedung yang belum ada di OSM (kompleks Fakultas Teknik baru) digambar manual dari citra satelit sebagai poligon. Data OSM berlisensi ODbL: atribusi "© OpenStreetMap" wajib tampil (footer situs dan pojok tur).
@@ -159,7 +161,7 @@ Nama gedung tidak ada di OSM; nama diambil dari label Google Maps dan dicocokkan
 Kontur tanah: `scripts/import-elevation.py` mengambil grid ketinggian SRTM 30 m dari OpenTopoData (37 × 41 titik, area tur + 150 m) dan menulis `data/elevation.ts`. Lihat §7.1 untuk cara tanah dibentuk.
 
 ```bash
-python scripts/import-elevation.py
+python scripts/import-elevation.py bukit-indah   # atau: reuleut
 ```
 
 `data/campus.ts` hanya boleh mengimpor data murni lewat path relatif (`./osm.ts`), supaya bisa dijalankan langsung oleh `node --test`.
@@ -202,17 +204,21 @@ export type Prodi = {
 
 export const campus = {
   name: 'Universitas Malikussaleh',
-  bounds: { minX: -420, minZ: -360, maxX: 340, maxZ: 540 } satisfies Box, // = REGION di import-osm.py
   // juga: address, mapsUrl, reuleut (alamat kampus kedua), website, pmbUrl, phone, email, whatsapp, visitHours (dipakai halaman konten)
-  start: 'gerbang',
   nearRadius: 15,              // meter dari badan gedung atau titik pandang; dipakai chip & tombol kontekstual
 };
 
-export const locations: Location[] = [/* … */];
-export const scenery: Block[];  // gedung OSM lain (rumah/kantor era ExxonMobil): digambar & ditabrak, tidak bisa diklik
-export const solids: Pt[][];    // semua badan bangunan yang ditabrak pemain
-export { osmRoads as roads };   // polyline jalan + lebar
-export const tourRoute: string[] = ['gerbang', 'rektorat', 'perpustakaan', 'lab-komputer' /* … */];
+// Satu Site per kampus. Koordinat keduanya satu sistem: Reuleut ada di sekitar x −8845, z −3085.
+export const sites: Record<CampusId, Site>; /* {
+  name, short, bounds,         // bounds = REGION di scripts/kampus.py
+  origin,                      // titik nol lokal; tur dan model digambar relatif terhadapnya supaya angka float tetap kecil
+  start, tourRoute,            // id lokasi awal dan urutan rute tur
+  locations,                   // bernama, bisa diklik
+  scenery, sceneryAreas,       // bangunan dan halaman lain: digambar & ditabrak, tidak bisa diklik
+  roads, solids,               // polyline jalan + lebar; semua badan bangunan yang ditabrak pemain
+} */
+export const siteAt: (x: number) => Site;
+export const locations: Location[]; // gabungan kedua kampus
 export const prodi: Prodi[] = [/* … */];
 ```
 
@@ -324,7 +330,7 @@ Batasan yang disengaja: tabrakan dihitung di bidang datar (lereng tidak menghamb
 
 ### 6.4 Lokasi terdekat (US-004, US-006)
 
-Setiap frame: jarak pemain ke tiap lokasi = minimum dari jarak ke poligon `blocks`-nya (0 jika di dalam area terbuka) dan jarak ke `view`-nya, sehingga tiba di titik pandang selalu terhitung "dekat". Ambil yang terdekat di bawah `campus.nearRadius`; jika tidak ada, `nearId = null` dan chip menampilkan `Kampus Bukit Indah`. Untuk ±20 lokasi biaya ini bisa diabaikan. `set({ nearId })` hanya dipanggil jika nilainya berubah.
+Setiap frame: jarak pemain ke tiap lokasi = minimum dari jarak ke poligon `blocks`-nya (0 jika di dalam area terbuka) dan jarak ke `view`-nya, sehingga tiba di titik pandang selalu terhitung "dekat". Ambil yang terdekat di bawah `campus.nearRadius`; jika tidak ada, `nearId = null` dan chip menampilkan nama kampusnya. Untuk ±20 lokasi biaya ini bisa diabaikan. `set({ nearId })` hanya dipanggil jika nilainya berubah.
 
 Tombol kontekstual:
 - di luar, `nearId` ada → `Lihat <nama>` (buka panel)
@@ -383,7 +389,7 @@ type TourState = {
 
 ### 7.1 Dua lapis
 
-1. **Model bertekstur (yang dilihat pengunjung):** `model.ts` memuat `public/models/kampus.v4.glb`, dibuat `scripts/gedung.py` di Blender di atas poligon yang sama. Satu node per lokasi (`loc:<id>`) dan satu node `lain` untuk 103 bangunan lain. Tabrakan, klik, dan pencarian tetap memakai poligon di data.
+1. **Model bertekstur (yang dilihat pengunjung):** `model.ts` memuat satu berkas per kampus: `public/models/kampus.v4.glb` (Bukit Indah, `scripts/gedung.py`) atau `reuleut.v1.glb` (Reuleut, `scripts/gedung_reuleut.py`). Keduanya dibuat di Blender di atas poligon yang sama. Satu node per lokasi (`loc:<id>`) dan satu node `lain` untuk bangunan lain (103 di Bukit Indah, 29 di Reuleut). Tabrakan, klik, dan pencarian tetap memakai poligon di data.
 2. **Gedung dari data (cadangan):** sebelum model selesai diunduh, atau jika gagal, `buildings.ts` mengekstrusi tiap poligon setinggi `h`, menambah pita jendela per lantai, dan atap sesuai `style`: pelana, perisai (`exxon`), atau datar (`modern`).
 
    Selain gedung, semuanya dihitung dari `data/campus.ts` + `data/osm.ts`. Jalan = pita segitiga mengikuti polyline OSM. Pohon (`lib/trees.ts`): titik grid 11 m yang digeser acak dengan seed tetap, dikelompokkan dengan value noise supaya ada rumpun dan tanah lapang, lalu dibuang jika dekat gedung (6 m untuk gedung lokasi, 3 m lainnya), jalan, lapangan, atau garis pandang dari titik pandang ke gedungnya; hutan berlanjut 120 m di luar area tur. Hasilnya ±5.000 pohon dalam dua `InstancedMesh` (batang + tajuk) = dua draw call (`components/tour/Trees.tsx`). Pohon tidak ditabrak supaya klik-untuk-berjalan tidak tersangkut.
@@ -419,42 +425,50 @@ Dari mana bentuk tiap gedung diambil:
 - Foto lapangan di Google Maps (Monumen Unimal Hebat, Taman Rindang Kampus Bukit Indah), UnimalNews, situs FT, FH, dan prodi Teknik Kimia serta Teknik Elektro, dan Instagram perpustakaan. Foto hanya dilihat sebagai acuan; tidak ada yang disalin ke proyek.
 - Perkiraan karena tidak ada fotonya: warna Teknik Sipil dan Teknik Industri, seluruh RKU A, dan sisi gedung yang tidak terlihat di foto.
 
+**Reuleut** memakai alat dan tekstur yang sama. `Gedung(M, b, turn)` memutar denah supaya muka gedung selalu di `+v`; `Sisi` menggambar satu sisi dinding (jendela, pilaster, lengkung). Acuannya:
+
+- Foto udara gedung baru di `public/images/kampus/`, video profil universitas ([2019](https://www.youtube.com/watch?v=hHTyKuwa3Sg), [2025](https://www.youtube.com/watch?v=iib94OMJ7vc)), [video keliling kampus](https://www.youtube.com/watch?v=S4_PpGets6I), foto tempat dan citra satelit di Google Maps, dan UnimalNews. Semuanya hanya dilihat, tidak disalin.
+- Bangunan yang belum ada di OSM (gerbang, tugu, taman, asrama, lapangan voli, dan sebagian bangunan kecil) diletakkan dari citra satelit, ketelitiannya ±3–6 m.
+- Perkiraan: Teknik Informatika, pembagian jendela asrama, gedung baru di timur GKU D, balai beratap seng di utara Aula Sultan, rumah kecil di sepanjang jalan, dan sisi gedung yang tidak terlihat di foto.
+- Aula Sultan: bekas kantor pusat di sisi utaranya terbakar pada 2017 dan digambar tanpa atap seperti di citra satelit.
+
 ### 7.3 Membuat ulang model
 
 Jalankan setiap kali `data/campus.ts`, `gedung.py`, atau tekstur berubah:
 
 ```bash
-node scripts/export-scene.ts assets/scene.json
+node scripts/export-scene.ts bukit-indah
 python scripts/paint-ground.py
 blender -b --factory-startup -P scripts/tekstur.py                                # hanya jika tekstur berubah
-blender -b --factory-startup -P scripts/render-maket.py -- cek .                  # "TUMPUK total 0" dan "LUBANG total" ≤ 11
+blender -b --factory-startup -P scripts/render-maket.py -- cek .                  # "TUMPUK total 0"; "LUBANG total" ≤ 12 dengan sinar satuan
 blender -b --factory-startup -P scripts/render-maket.py -- uji:feb:60 <folder>    # lihat satu gedung dari azimut 60°
 blender -b --factory-startup -P scripts/render-maket.py -- glb public/models kampus.v5
 python scripts/foto-lokasi.py public/images/lokasi http://localhost:3000          # saat server hidup
 blender -b --factory-startup -P scripts/render-maket.py -- lapangan <folder>      # dua lapangan, dilihat dari atas
 ```
 
-Naikkan nomor versinya di `model.ts` supaya cache browser lama tidak terpakai. Eksportir membulatkan posisi ke 12 bit secara bawaan, yang menggeser sudut gedung sampai 14 cm; `render-maket.py` memakainya di 20 bit (pergeseran terbesar 0,6 mm).
+Untuk Reuleut: `node scripts/export-scene.ts reuleut`, lalu perintah yang sama dengan `KAMPUS=reuleut` di depannya dan nama berkas `reuleut.v2`. Koordinatnya relatif terhadap `origin` kampus itu. `assets/reuleut.blend` adalah salinan untuk dilihat atau dirender di Blender; sumber bentuknya tetap `gedung_reuleut.py`.
+
+Naikkan nomor versinya di `model.ts` supaya cache browser lama tidak terpakai. Eksportir membulatkan posisi ke 12 bit secara bawaan, yang menggeser sudut gedung sampai 14 cm; `render-maket.py` memakainya di 20 bit (pergeseran terbesar 0,6 mm di Bukit Indah, 1,6 mm di Reuleut).
 
 ### 7.4 Aset halaman konten
 
 Foto di `public/images/kampus/` dan `public/images/berita/` diambil dari unimal.ac.id (`images/Gedung-Baru/`) dan news.unimal.ac.id pada 24 Desember 2026, lalu dipotong dan dikompres ke WebP. Tiap berita butuh dua berkas: `<slug>.webp` (1200×800) dan `<slug>-kecil.webp` (lebar 600 px). `npm run check` gagal jika salah satunya tidak ada.
 
-Video panorama dan gambar maket dirender dari data yang sama dengan tur, jadi harus dibuat ulang jika gedung, jalan, atau nomor lokasi berubah:
+Video panorama dirender dari data yang sama dengan tur, jadi harus dibuat ulang jika gedung, jalan, atau nomor lokasi berubah:
 
 ```bash
-node scripts/export-scene.ts assets/scene.json
+node scripts/export-scene.ts bukit-indah
 python scripts/paint-ground.py
 blender -b --factory-startup -P scripts/render-maket.py -- <tugas> <folder keluaran>
 ```
 
 | Tugas | Hasil | Tujuan |
 |---|---|---|
-| `hero`, `hero-tegak` | 345 frame PNG (3 shot × 115 frame), 1920×1080 dan 810×1440 | `public/video/kampus.mp4`, `kampus-tegak.mp4` |
+| `hero` | 345 frame PNG (3 shot × 115 frame), 1920×1080 | `public/video/kampus.mp4` |
 | `pin` | posisi pin per 6 frame | `data/pin.json` |
-| `maket:<id>` | 48 PNG transparan, 7,5° per gambar | `public/images/maket/<id>/00–47.webp` |
-| `kampus` | maket seluruh kampus | `public/images/maket/kampus.webp` |
-| `tempat` | 7 gambar 1080×1080 | `public/images/tempat/<id>.webp` |
+
+Tugas `hero-tegak`, `maket:<id>`, `kampus`, dan `tempat` masih ada di skrip, tetapi hasilnya tidak dipakai situs sekarang.
 
 Merender 345 frame butuh ±10 menit di GPU Intel UHD dan ±2,5 GB memori; jalankan satu Blender saja. Jika memori habis, GPU bisa terputus dan sisa framenya membeku tanpa pesan galat, jadi pastikan tidak ada dua frame yang sama persis. Rentangnya bisa dibagi: `hero <folder> 0 114`.
 
@@ -468,18 +482,17 @@ ffmpeg -i ekspor.mov -an -vf "setpts=N/24/TB,scale=out_color_matrix=bt709:out_ra
   -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart public/video/kampus.mp4
 ```
 
-Poster `kampus.webp` dan `kampus-tegak.webp` adalah frame pertama video, supaya pergantian dari poster ke video tidak terlihat.
+Poster `kampus.webp` adalah frame pertama video, supaya pergantian dari poster ke video tidak terlihat.
 
 ## 8. Anggaran performa
 
 | Item | Batas |
 |---|---|
-| `kampus.v4.glb` | ≤ 5 MB (sekarang 3,2 MB) |
+| Model tiap kampus | ≤ 5 MB (sekarang `kampus.v4.glb` 3,2 MB, `reuleut.v1.glb` 3,2 MB); hanya kampus yang dibuka yang diunduh |
 | Tiap interior | ≤ 1,5 MB |
 | Total unduhan saat masuk `/tour` (JS + aset) | ≤ 8 MB |
 | JS halaman konten (gzip) | ≤ 120 KB |
-| Video hero | ≤ 3,5 MB lebar, ≤ 2 MB tegak |
-| Gambar putar per gedung | ≤ 1,5 MB, diunduh saat maket terlihat |
+| Video panorama | ≤ 3,5 MB |
 | Draw call per frame | ≤ 150 |
 | Segitiga per frame, termasuk pohon dan bayangan | ≤ 800 ribu (terukur 490–760 ribu) |
 | Ukuran tekstur maksimum | 1024 px |
@@ -606,7 +619,7 @@ npm i -D @types/three
 | Kontur dari SRTM 30 m | SRTM kasar dan ikut mengukur tajuk pohon; bukit kecil hilang saat dihaluskan, teras gedung perkiraan | Ganti `data/elevation.ts` dengan data survei kampus atau DEMNAS (BIG, 8 m) dengan format grid yang sama |
 | Lereng tidak menghambat langkah | Pemain bisa berjalan menaiki tanggul teras securam apa pun | Batasi langkah jika `heightAt` naik lebih dari ambang per meter |
 | Tanah dan pohon dihitung di browser saat tur dibuka | ±1 detik di laptop (tanah ±0,5 dtk + pohon ±0,5 dtk) | Hitung saat build dan kirim sebagai file biner, atau pindah ke Web Worker |
-| Muka gedung mengikuti foto, sisi lain perkiraan | Belum ada foto RKU A, Teknik Sipil, dan sisi belakang beberapa gedung | Foto lapangan, lalu perbaiki fungsinya di `scripts/gedung.py` |
+| Muka gedung mengikuti foto, sisi lain perkiraan | Belum ada foto RKU A, Teknik Sipil, Teknik Informatika Reuleut, dan sisi belakang beberapa gedung | Foto lapangan, lalu perbaiki fungsinya di `scripts/gedung.py` atau `gedung_reuleut.py` |
 | Kompleks FT baru digambar dari citra satelit | Bisa meleset beberapa meter | Petakan di OSM, lalu jalankan ulang `import-osm.py` dan ganti poligon manual dengan `osm(id)` |
 | Pohon menutupi gedung | Kampus asli rimbun; pohon bisa menghalangi pandangan ke gedung lokasi | Jarak bebas 6 m di sekitar gedung lokasi dan garis pandang dari titik pandang dikosongkan; dicek di `lib/trees.test.ts` |
 | Perpindahan jauh dengan fade | Tidak ada animasi "berjalan" ke tujuan | Navmesh + pathfinding |

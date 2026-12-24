@@ -1,10 +1,12 @@
 # Melukis permukaan tanah kampus (rumput, jalan, lapangan) dari assets/scene.json ke satu tekstur untuk Blender.
-#   python scripts/paint-ground.py
+#   python scripts/paint-ground.py                    (Bukit Indah)
+#   KAMPUS=reuleut python scripts/paint-ground.py     (assets/scene-reuleut.json ke assets/tanah-reuleut.png)
 import json, math, os
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-S = json.load(open(f"{ROOT}/assets/scene.json", encoding="utf8"))
+VARIAN = "-reuleut" if os.environ.get("KAMPUS") == "reuleut" else ""
+S = json.load(open(f"{ROOT}/assets/scene{VARIAN}.json", encoding="utf8"))
 PX = 6  # piksel per meter
 g = S["grid"]
 W, H = int((g["nx"] - 1) * g["cell"] * PX), int((g["nz"] - 1) * g["cell"] * PX)
@@ -121,7 +123,7 @@ for l in S["locations"]:
             if b["style"] == "lapangan":
                 lines(b["pts"], l["id"] == "sport-center")
 img = img.filter(ImageFilter.GaussianBlur(0.7))  # tepi yang digambar tanpa anti-alias dihaluskan sekali
-img.save(f"{ROOT}/assets/tanah.png")
+img.save(f"{ROOT}/assets/tanah{VARIAN}.png")
 print(img.size, sorted({r["width"] for r in S["roads"]}))
 for l in S["locations"]:
     if l["id"] in ("sport-center", "lapangan-voli"):

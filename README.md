@@ -9,13 +9,13 @@ npm run check      # tes data kampus & tabrakan
 npm run build      # situs statis di folder out/
 ```
 
-Konten (gedung, rute tur, prodi) ada di `data/campus.ts`; akreditasi dan daya tampung prodi di `data/prodi.ts`. Bentuk gedung dan jalan Kampus Bukit Indah berasal dari OpenStreetMap (`data/osm.ts`, © kontributor OpenStreetMap, ODbL); perbarui dengan:
+Konten (gedung, rute tur, prodi) ada di `data/campus.ts`; akreditasi dan daya tampung prodi di `data/prodi.ts`. Bentuk gedung dan jalan kedua kampus berasal dari OpenStreetMap (`data/osm.ts`, `data/osm-reuleut.ts`, © kontributor OpenStreetMap, ODbL); perbarui dengan:
 
 ```bash
-python scripts/import-osm.py
+python scripts/import-osm.py bukit-indah   # atau: reuleut
 ```
 
-Kontur tanah berasal dari SRTM 30 m lewat OpenTopoData (`data/elevation.ts`); perbarui dengan `python scripts/import-elevation.py`.
+Kontur tanah berasal dari SRTM 30 m lewat OpenTopoData (`data/elevation.ts`, `data/elevation-reuleut.ts`); perbarui dengan `python scripts/import-elevation.py bukit-indah` atau `reuleut`.
 
 Berita ditulis manual di `data/berita.ts` (yang terbaru paling atas); fotonya, juga foto gedung, berasal dari unimal.ac.id dan news.unimal.ac.id. Video panorama beranda dirender di Blender dari data yang sama (`scripts/render-maket.py`) dan disunting di FilmCraft; langkahnya ada di TECH.md §7.4.
 

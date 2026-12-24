@@ -1,5 +1,6 @@
-# Membangun Kampus Bukit Indah di Blender 5.x dari assets/scene.json + assets/tanah.png dan merender aset landing page.
-#   node scripts/export-scene.ts && python scripts/paint-ground.py
+# Membangun kampus di Blender 5.x dari assets/scene.json + assets/tanah.png dan merender aset landing page.
+# Bukit Indah kecuali KAMPUS=reuleut: gedungnya dari gedung_reuleut.py, datanya assets/scene-reuleut.json + tanah-reuleut.png.
+#   node scripts/export-scene.ts bukit-indah && python scripts/paint-ground.py
 #   blender -b --factory-startup -P scripts/tekstur.py        (sekali saja, tekstur gedung)
 #   blender -b -P scripts/render-maket.py -- <tugas> <folder keluaran> [frame awal] [frame akhir]
 # Tugas: hero, hero-tegak (frame video), tempat (gambar potret), maket:<id> (frame putar), kampus (maket utuh),
@@ -13,10 +14,12 @@ from mathutils import Vector, noise
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, f"{ROOT}/scripts")
-import gedung  # noqa: E402  (berkas di folder yang sama; Blender tidak menambahkannya ke sys.path)
+import gedung, gedung_reuleut  # noqa: E402  (berkas di folder yang sama; Blender tidak menambahkannya ke sys.path)
 from gedung import Mesh, frame, rgb  # noqa: E402
 
-S = json.load(open(f"{ROOT}/assets/scene.json", encoding="utf8"))
+VARIAN = "-reuleut" if os.environ.get("KAMPUS") == "reuleut" else ""
+kampus = gedung_reuleut if VARIAN else gedung
+S = json.load(open(f"{ROOT}/assets/scene{VARIAN}.json", encoding="utf8"))
 G = S["grid"]
 
 
@@ -32,6 +35,9 @@ def height(x, z):
     if u + v <= 1:
         return at(i, j) + (at(i + 1, j) - at(i, j)) * u + (at(i, j + 1) - at(i, j)) * v
     return at(i + 1, j + 1) + (at(i, j + 1) - at(i + 1, j + 1)) * (1 - u) + (at(i + 1, j) - at(i + 1, j + 1)) * (1 - v)
+
+
+gedung_reuleut.tanah = height
 
 
 # ---------- Bahan ----------
@@ -138,7 +144,7 @@ ROUGH = {"plester": 0.85, "seng": 0.45, "genteng": 0.6, "beton": 0.95, "kisi": 0
 
 def ground_material():
     """Lukisan tanah dikali butiran rumput atau aspal, dengan bercak rumput kering yang tidak berulang."""
-    m = material("tanah", "#ffffff", 0.95, image=f"{ROOT}/assets/tanah.png")
+    m = material("tanah", "#ffffff", 0.95, image=f"{ROOT}/assets/tanah{VARIAN}.png")
     n, l = m.node_tree.nodes, m.node_tree.links
     b, paint = n["Principled BSDF"], next(x for x in n if x.type == "TEX_IMAGE")
     geo, hsv, green = n.new("ShaderNodeNewGeometry"), n.new("ShaderNodeSeparateColor"), n.new("ShaderNodeMath")
@@ -203,10 +209,10 @@ def buildings(M, inside=lambda x, z: True):
     whole_in = lambda blocks: all(inside(x, z) for b in blocks if b["h"] > 0 for x, z in b["pts"])
     for l in S["locations"]:
         if any(b["h"] > 0 for b in l["blocks"]) and whole_in(l["blocks"]):
-            gedung.lokasi(M, l)
+            kampus.lokasi(M, l)
     for b in S["scenery"]:
         if whole_in([b]):
-            gedung.lain(M, b)
+            kampus.lain(M, b)
 
 
 def person(M, x, z, y, a):
@@ -519,7 +525,7 @@ def write_pins(out):
 # Azimut kamera (derajat, 0 = dari timur, 90 = dari utara), jarak dan tinggi dalam kelipatan radius, geser titik bidik.
 PLACES = {
     "ukm": (205, 1.75, 0.8), "sport-center": (232, 1.25, 0.6), "mushala": (120, 2.7, 1.1), "lapangan-voli": (190, 1.25, 0.65),
-    "aula": (215, 2.6, 1.0), "pusat-bahasa": (35, 2.7, 1.1), "gku-c": (290, 2.2, 0.8),
+    "aula": (215, 2.6, 1.0), "lapangan-reuleut": (235, 1.5, 0.75), "pusat-bahasa": (35, 2.7, 1.1), "gku-c": (290, 2.2, 0.8),
 }
 
 
@@ -646,7 +652,7 @@ def closeup(id, az=None, up=0.45, w=960, h=640):
     mats, _ = reset()
     c, M = collection("uji"), Mesh()
     l = next(l for l in S["locations"] if l["id"] == id)
-    gedung.lokasi(M, l)
+    kampus.lokasi(M, l)
     pts = [p for b in l["blocks"] if b["h"] > 0 for p in b["pts"]]
     x0, x1, z0, z1 = min(p[0] for p in pts), max(p[0] for p in pts), min(p[1] for p in pts), max(p[1] for p in pts)
     cx, cz, r = (x0 + x1) / 2, (z0 + z1) / 2, math.hypot(x1 - x0, z1 - z0) / 2 + 4
@@ -668,11 +674,11 @@ def export(path):
     for l in S["locations"]:
         if any(b["h"] > 0 for b in l["blocks"]):
             M = Mesh()
-            gedung.lokasi(M, l)
+            kampus.lokasi(M, l)
             M.build(f"loc:{l['id']}", c, mats)
     M = Mesh()
     for b in S["scenery"]:
-        gedung.lain(M, b)
+        kampus.lain(M, b)
     M.build("lain", c, mats)
     # Bawaan Blender membulatkan posisi ke 12 bit: gedung 400 m dari titik nol bergeser sampai 14 cm dan lisnya berkedip.
     from io_scene_gltf2.io.exp import meshopt
@@ -700,9 +706,9 @@ def holes():
     jobs, bad, rays = [], 0, 0
     for l in S["locations"]:
         if any(b["h"] > 0 for b in l["blocks"]):
-            jobs.append((l["id"], lambda M, l=l: gedung.lokasi(M, l)))
+            jobs.append((l["id"], lambda M, l=l: kampus.lokasi(M, l)))
     for i, b in enumerate(S["scenery"]):
-        jobs.append((f"lain-{i}", lambda M, b=b: gedung.lain(M, b)))
+        jobs.append((f"lain-{i}", lambda M, b=b: kampus.lain(M, b)))
     for name, draw in jobs:
         M = Mesh()
         draw(M)
@@ -756,7 +762,7 @@ def main(task, out, first=0, last=None):
         for id in places():
             render(f"{out}/{id}.png")
     elif task == "lapangan":  # kartu tempat di /peta: dari tinggi mata garis lapangan tidak terbaca, jadi dilihat dari atas
-        for id in places(only=("sport-center", "lapangan-voli")):
+        for id in places(only=("lapangan-reuleut",) if VARIAN else ("sport-center", "lapangan-voli")):
             r = bpy.context.scene.render
             r.resolution_x, r.resolution_y = 1536, 639
             bpy.context.scene.camera.data.lens = 46 if id == "sport-center" else 32
