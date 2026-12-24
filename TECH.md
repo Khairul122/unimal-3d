@@ -83,13 +83,7 @@ unimal-3d/
 │  │  ├─ Panels.tsx         # panel fakultas yang melebar
 │  │  ├─ Action.tsx         # tombol
 │  │  ├─ Panorama.tsx       # video drone + pin yang mengikuti gedung (data/pin.json)
-│  │  ├─ motion-features.ts # bagian Motion yang berat, hanya lewat import()
-│  │  │                     # berkas di bawah ini milik beranda lama, tidak dirender di mana pun
-│  │  ├─ Hero.tsx           # video drone + pin yang mengikuti gedung (data/pin.json)
-│  │  ├─ Highlights.tsx     # pilihan gedung utama
-│  │  ├─ Maket.tsx          # maket yang bisa diputar (48 gambar per gedung)
-│  │  ├─ Stories.tsx        # galeri tempat: panel melebar / kartu geser
-│  │  └─ Faculties.tsx      # daftar fakultas yang menyorot denah
+│  │  └─ motion-features.ts # bagian Motion yang berat, hanya lewat import()
 │  └─ tour/
 │     ├─ TourLoader.tsx     # 'use client'; dynamic(() => import('./Tour'), { ssr: false })
 │     ├─ Tour.tsx           # <Canvas> + HUD + cek WebGL2
