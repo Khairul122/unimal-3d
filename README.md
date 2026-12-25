@@ -113,6 +113,8 @@ Building shapes and colours follow field photos and videos, which were used for 
 
 Import the repository on [Vercel](https://vercel.com/new) and keep the default settings, or upload the contents of `out/` to any static host.
 
+On Vercel, `vercel.json` sets the security headers and blocks common vulnerability scanners. Other hosts ignore that file, so copy its headers into the server configuration. Visitor statistics need Web Analytics enabled in the Vercel dashboard.
+
 ## Data sources
 
 | Data | Source |

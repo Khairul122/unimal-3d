@@ -556,7 +556,7 @@ Warna diambil dari lambang Unimal dan CSS unimal.ac.id (`--primary_color`, `--se
 {
   "scripts": {
     "dev": "next dev -p 3100",
-    "build": "next build",
+    "build": "next build && node scripts/csp.ts",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "check": "node --test lib/*.test.ts data/*.test.ts"
@@ -586,8 +586,15 @@ Tidak ada framework E2E di MVP. Tambahkan Playwright jika mulai sering ada regre
 ### Deploy
 
 `npm run build` menghasilkan folder `out/` berisi situs statis lengkap.
-- **Vercel:** import repo; Next.js terdeteksi otomatis.
-- **Server kampus / host statis lain:** salin isi `out/` ke web root (nginx/Apache). Pratinjau lokal: `npx serve out`.
+- **Vercel:** import repo; Next.js terdeteksi otomatis. Aktifkan Web Analytics di dashboard.
+- **Server kampus / host statis lain:** salin isi `out/` ke web root (nginx/Apache). Pratinjau lokal: `npx serve out`. Salin juga header dari `vercel.json` ke konfigurasi server.
+
+### Keamanan
+
+Situs ini statis: tidak ada server, database, login, atau AI, jadi tidak ada yang bisa disuntik di sisi server. Yang dijaga adalah browser pengunjung dan kuota hosting.
+- **`vercel.json`:** header CSP, anti-iframe, `nosniff`, dan izin perangkat (hanya lokasi, untuk peta). `routes` menolak pemindai celah (`/wp-admin`, `/.env`, `*.php`) di firewall.
+- **`scripts/csp.ts`:** setelah build, mengunci skrip inline tiap halaman dengan hash. Skrip dari domain lain harus didaftarkan di sini dan di `vercel.json`.
+- **Alamat halaman:** `?titik=`, `?dari=`, `?ke=`, `?lokasi=`, dan `#id` dicocokkan dengan data; nilai yang tidak dikenal diabaikan.
 
 ### Memulai proyek
 

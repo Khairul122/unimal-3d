@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Poppins } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import Header from "@/components/Header";
 import { Motion } from "@/components/Motion";
 import { campus } from "@/data/campus";
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Header pmbUrl={campus.pmbUrl} />
           {children}
         </Motion>
+        <Analytics />
       </body>
     </html>
   );

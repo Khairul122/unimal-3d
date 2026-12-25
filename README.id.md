@@ -113,6 +113,8 @@ Bentuk dan warna gedung mengikuti foto serta video lapangan yang hanya dipakai s
 
 Impor repositori ini di [Vercel](https://vercel.com/new) dan biarkan pengaturan bawaannya, atau unggah isi folder `out/` ke hosting statis mana pun.
 
+Di Vercel, `vercel.json` memasang header keamanan dan memblokir pemindai celah yang umum. Hosting lain mengabaikan berkas itu, jadi salin header-nya ke konfigurasi server. Statistik pengunjung baru tercatat setelah Web Analytics diaktifkan di dashboard Vercel.
+
 ## Sumber data
 
 | Data | Sumber |

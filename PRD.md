@@ -309,6 +309,6 @@ Pengukuran butuh analytics dengan custom event (`tour_start`, `tour_route_comple
 5. **Identitas visual:** apakah ada izin dan file resmi logo serta pedoman warna Unimal? Ini proyek portofolio pribadi atau akan dipakai resmi oleh kampus?
 6. **Interior:** selain laboratorium komputer, interior apa yang paling penting untuk fase 2 (perpustakaan, ruang kuliah, auditorium)?
 7. **360°:** cukup putaran otomatis di scene 3D, atau ingin foto panorama 360° asli di titik tertentu?
-8. **Analytics:** pakai Vercel Web Analytics, Google Analytics milik kampus, atau tidak sama sekali?
+8. ~~**Analytics:** pakai Vercel Web Analytics, Google Analytics milik kampus, atau tidak sama sekali?~~ Diputuskan: Vercel Web Analytics. Custom event di §9 belum dipasang.
 9. **Hosting:** Vercel, atau server milik kampus (static export membuat keduanya bisa)?
 10. **Domain:** subdomain kampus (misalnya `tur.unimal.ac.id`) atau domain portofolio pribadi?
